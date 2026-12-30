@@ -1,32 +1,33 @@
 (function (global) {
   'use strict';
 
-  const STARTING_CASH = 300; // 만 원
-  const START_SALARY = 20;   // 만 원
-  const WELFARE_FEE = 15;    // 만 원
-  const ISLAND_BAIL = 20;    // 만 원
-  const SPACE_FEE = 20;      // 만 원 (컬럼비아호 소유주 있을 때)
-  const MAX_TURNS_SPEED = 20;
-  const TOURIST_WIN_COUNT = 4;
-  const TRIPLE_COLOR_WIN_COUNT = 3;
+  // 오리지널 씨앗사 부루마불 정통 기준 (초등학생 암산 친화: 만 원 정수 단위)
+  const STARTING_CASH = 300;   // 초기 자금 300만 원
+  const START_SALARY = 20;     // 출발지 통과/도착 월급 20만 원
+  const WELFARE_FEE = 15;      // 사회복지기금 접수처 15만 원
+  const ISLAND_BAIL = 20;      // 무인도 보트 탈출 비용 20만 원
+  const SPACE_FEE = 20;        // 우주여행 탑승료 (컬럼비아호 주인에게 지불)
+  const SELL_RATE = 0.5;       // 오리지널 은행 반액 매각 (50%)
+  const DEFAULT_TURN_LIMIT = 25;
 
+  // 원작 씨앗사 부루마불 4개 구역별 컬러 그룹
   const COLOR_GROUPS = {
-    g1: { id: 'g1', name: '동남아·동북아', color: '#10b981', light: '#d1fae5', border: '#059669', line: 0 },
-    g2: { id: 'g2', name: '아시아·지중해', color: '#06b6d4', light: '#cffafe', border: '#0891b2', line: 0 },
-    g3: { id: 'g3', name: '북유럽·그리스', color: '#f97316', light: '#ffedd5', border: '#ea580c', line: 1 },
-    g4: { id: 'g4', name: '중부유럽·캐나다', color: '#ec4899', light: '#fce7f3', border: '#db2777', line: 1 },
-    g5: { id: 'g5', name: '남미·오세아니아', color: '#ef4444', light: '#fee2e2', border: '#dc2626', line: 2 },
-    g6: { id: 'g6', name: '휴양·이베리아', color: '#8b5cf6', light: '#ede9fe', border: '#7c3aed', line: 2 },
-    g7: { id: 'g7', name: '핵심 대도시', color: '#2563eb', light: '#dbeafe', border: '#1d4ed8', line: 3 },
-    g8: { id: 'g8', name: '글로벌 메트로', color: '#d97706', light: '#fef3c7', border: '#b45309', line: 3 }
+    g1: { id: 'g1', name: '제1구역 · 아시아', color: '#16a34a', light: '#dcfce7', border: '#15803d', line: 0 },
+    g2: { id: 'g2', name: '제1구역 · 아시아·아프리카', color: '#0d9488', light: '#ccfbf1', border: '#0f766e', line: 0 },
+    g3: { id: 'g3', name: '제2구역 · 북유럽·그리스', color: '#ea580c', light: '#ffedd5', border: '#c2410c', line: 1 },
+    g4: { id: 'g4', name: '제2구역 · 유럽·캐나다', color: '#db2777', light: '#fce7f3', border: '#be185d', line: 1 },
+    g5: { id: 'g5', name: '제3구역 · 남미·호주', color: '#dc2626', light: '#fee2e2', border: '#b91c1c', line: 2 },
+    g6: { id: 'g6', name: '제3구역 · 휴양·이베리아', color: '#7c3aed', light: '#ede9fe', border: '#6d28d9', line: 2 },
+    g7: { id: 'g7', name: '제4구역 · 세계 대도시', color: '#2563eb', light: '#dbeafe', border: '#1d4ed8', line: 3 },
+    g8: { id: 'g8', name: '제4구역 · 최고급 도시', color: '#b45309', light: '#fef3c7', border: '#92400e', line: 3 }
   };
 
-  // 건설 비용 (구역/라인별 오리지널 부루마불 비율 반영, 단위: 만 원)
+  // 구역(라인)별 정통 건설 비용 (별장 / 빌딩 / 호텔, 단위: 만 원)
   const LINE_BUILD_COSTS = {
-    0: { villa: 5, building: 15, hotel: 25, landmark: 25 },
-    1: { villa: 10, building: 30, hotel: 50, landmark: 50 },
-    2: { villa: 15, building: 45, hotel: 75, landmark: 75 },
-    3: { villa: 20, building: 60, hotel: 100, landmark: 100 }
+    0: { villa: 5, building: 15, hotel: 25 },
+    1: { villa: 10, building: 30, hotel: 50 },
+    2: { villa: 15, building: 45, hotel: 75 },
+    3: { villa: 20, building: 60, hotel: 100 }
   };
 
   function getGridPosition(index) {
@@ -36,7 +37,7 @@
     return { row: 1 + (index - 30), col: 11, side: 3 };
   }
 
-  function makeCity(index, name, shortName, country, flag, group, price, tolls, landmarkName, landmarkIcon) {
+  function makeCity(index, name, shortName, country, flag, group, price, tolls, desc) {
     const pos = getGridPosition(index);
     const build = LINE_BUILD_COSTS[COLOR_GROUPS[group].line];
     return {
@@ -50,9 +51,8 @@
       line: COLOR_GROUPS[group].line,
       price,
       build,
-      tolls, // [base, villa, building, hotel, landmark]
-      landmarkName,
-      landmarkIcon,
+      tolls, // [대지, 별장, 빌딩, 호텔]
+      desc,
       row: pos.row,
       col: pos.col,
       side: pos.side,
@@ -60,17 +60,17 @@
     };
   }
 
-  function makeTourist(index, name, shortName, country, flag, price, toll, icon, desc, isFlagship) {
+  function makeSpecialAsset(index, name, shortName, country, flag, price, toll, icon, desc, isFlagship) {
     const pos = getGridPosition(index);
     const line = index < 10 ? 0 : index < 20 ? 1 : index < 30 ? 2 : 3;
     return {
       index,
-      type: 'tourist',
+      type: 'special_asset',
       name,
       shortName,
       country,
       flag,
-      group: 'tourist',
+      group: 'special',
       line,
       price,
       toll,
@@ -84,7 +84,7 @@
     };
   }
 
-  function makeSpecial(index, type, name, shortName, icon, desc, corner) {
+  function makeCornerOrEvent(index, type, name, shortName, icon, desc, corner) {
     const pos = getGridPosition(index);
     const line = index < 10 ? 0 : index < 20 ? 1 : index < 30 ? 2 : 3;
     return {
@@ -102,157 +102,102 @@
     };
   }
 
-  // 씨앗사 오리지널 부루마불 40칸 정통 배치 + 모두의마블 랜드마크 확장
+  // 씨앗사 오리지널 부루마불 40칸 정통 배치
   const BOARD_TILES = [
-    // Line 0 (Bottom, 0~9)
-    makeSpecial(0, 'start', '출발', '출발', '🏁', '지나가거나 도착하면 월급 20만 원!', true),
-    makeCity(1, '타이베이', '타이베이', '대만', '🇹🇼', 'g1', 5, [1, 3, 10, 25, 45], '타이베이 101', '🗼'),
-    makeSpecial(2, 'key', '황금열쇠', '황금열쇠', '🔑', '두근두근 행운의 황금열쇠 카드!', false),
-    makeCity(3, '베이징', '베이징', '중국', '🇨🇳', 'g1', 8, [2, 5, 18, 45, 75], '만리장성', '🏯'),
-    makeCity(4, '마닐라', '마닐라', '필리핀', '🇵🇭', 'g1', 8, [2, 5, 18, 45, 75], '리잘 기념탑', '🏛️'),
-    makeTourist(5, '제주도', '제주도', '대한민국', '🇰🇷', 20, 30, '🏝️', '아름다운 화산섬 관광지! 인수 불가'),
-    makeCity(6, '싱가포르', '싱가포르', '싱가포르', '🇸🇬', 'g2', 10, [3, 8, 27, 55, 90], '마리나베이', '🚢'),
-    makeSpecial(7, 'key', '황금열쇠', '황금열쇠', '🔑', '두근두근 행운의 황금열쇠 카드!', false),
-    makeCity(8, '카이로', '카이로', '이집트', '🇪🇬', 'g2', 10, [3, 8, 27, 55, 90], '대피라미드', '🔺'),
-    makeCity(9, '이스탄불', '이스탄불', '튀르키예', '🇹🇷', 'g2', 12, [4, 10, 30, 60, 100], '블루모스크', '🕌'),
+    // Line 0 (하단, 우→좌, 0~9)
+    makeCornerOrEvent(0, 'start', '출발', '출발', '🏁', '세계여행의 시작점! 지나가거나 도착하면 월급 20만 원을 받아요.', true),
+    makeCity(1, '타이베이', '타이베이', '대만', '🇹🇼', 'g1', 5, [1, 3, 9, 25], '맛있는 야시장과 101타워가 있는 대만의 수도'),
+    makeCornerOrEvent(2, 'key', '황금열쇠', '황금열쇠', '🔑', '행운이 가득한 황금열쇠 카드를 1장 뽑아요!', false),
+    makeCity(3, '베이징', '베이징', '중국', '🇨🇳', 'g1', 8, [1, 4, 18, 45], '만리장성과 자금성이 펼쳐진 중국의 수도'),
+    makeCity(4, '마닐라', '마닐라', '필리핀', '🇵🇭', 'g1', 8, [1, 4, 18, 45], '따뜻한 바다와 석양이 아름다운 필리핀의 수도'),
+    makeSpecialAsset(5, '제주도', '제주도', '대한민국', '🇰🇷', 20, 30, '🏝️', '건물을 짓지 않아도 통행료 30만 원! 아름다운 대한민국 대표 관광섬'),
+    makeCity(6, '싱가포르', '싱가포르', '싱가포르', '🇸🇬', 'g2', 10, [1, 6, 27, 55], '머라이언과 정원이 어우러진 깨끗한 도시 국가'),
+    makeCornerOrEvent(7, 'key', '황금열쇠', '황금열쇠', '🔑', '행운이 가득한 황금열쇠 카드를 1장 뽑아요!', false),
+    makeCity(8, '카이로', '카이로', '이집트', '🇪🇬', 'g2', 10, [1, 6, 27, 55], '거대한 피라미드와 스핑크스가 숨 쉬는 이집트의 수도'),
+    makeCity(9, '이스탄불', '이스탄불', '튀르키예', '🇹🇷', 'g2', 12, [1, 8, 30, 60], '아시아와 유럽을 잇는 신비로운 역사의 도시'),
 
-    // Line 1 (Left, 10~19)
-    makeSpecial(10, 'island', '무인도', '무인도', '🌴', '3턴 동안 휴식! 더블·탈출권·20만 원으로 탈출!', true),
-    makeCity(11, '아테네', '아테네', '그리스', '🇬🇷', 'g3', 14, [5, 14, 35, 70, 115], '파르테논 신전', '🏛️'),
-    makeSpecial(12, 'key', '황금열쇠', '황금열쇠', '🔑', '두근두근 행운의 황금열쇠 카드!', false),
-    makeCity(13, '코펜하겐', '코펜하겐', '덴마크', '🇩🇰', 'g3', 16, [6, 16, 40, 75, 125], '인어공주 동상', '🧜'),
-    makeCity(14, '스톡홀름', '스톡홀름', '스웨덴', '🇸🇪', 'g3', 16, [6, 16, 40, 75, 125], '노벨 박물관', '🏅'),
-    makeTourist(15, '콩코드 여객기', '콩코드', '초음속기', '✈️', 20, 30, '✈️', '초음속 제트 여객기! 인수 불가'),
-    makeCity(16, '베른', '베른', '스위스', '🇨🇭', 'g4', 18, [7, 18, 45, 80, 135], '알프스 시계탑', '🕰️'),
-    makeSpecial(17, 'key', '황금열쇠', '황금열쇠', '🔑', '두근두근 행운의 황금열쇠 카드!', false),
-    makeCity(18, '베를린', '베를린', '독일', '🇩🇪', 'g4', 18, [7, 18, 45, 80, 135], '브란덴부르크 문', '🏛️'),
-    makeCity(19, '오타와', '오타와', '캐나다', '🇨🇦', 'g4', 20, [8, 20, 50, 85, 145], '메이플 궁전', '🍁'),
+    // Line 1 (좌측, 하→상, 10~19)
+    makeCornerOrEvent(10, 'island', '무인도', '무인도', '🌴', '3턴 동안 쉬어가요! 더블이 나오거나 무인도 탈출권·20만 원으로 탈출할 수 있어요.', true),
+    makeCity(11, '아테네', '아테네', '그리스', '🇬🇷', 'g3', 14, [1, 10, 35, 70], '파르테논 신전과 올림픽이 탄생한 그리스의 수도'),
+    makeCornerOrEvent(12, 'key', '황금열쇠', '황금열쇠', '🔑', '행운이 가득한 황금열쇠 카드를 1장 뽑아요!', false),
+    makeCity(13, '코펜하겐', '코펜하겐', '덴마크', '🇩🇰', 'g3', 16, [2, 12, 40, 75], '인어공주 동상과 동화 같은 운하의 도시'),
+    makeCity(14, '스톡홀름', '스톡홀름', '스웨덴', '🇸🇪', 'g3', 16, [2, 12, 40, 75], '노벨상 시상식이 열리는 아름다운 북유럽 물의 도시'),
+    makeSpecialAsset(15, '콩코드 여객기', '콩코드', '초음속기', '✈️', 20, 30, '✈️', '하늘을 가르는 초음속 여객기! 건물 없이 통행료 30만 원'),
+    makeCity(16, '베른', '베른', '스위스', '🇨🇭', 'g4', 18, [2, 14, 45, 80], '알프스 설산과 곰 공원이 유명한 스위스의 수도'),
+    makeCornerOrEvent(17, 'key', '황금열쇠', '황금열쇠', '🔑', '행운이 가득한 황금열쇠 카드를 1장 뽑아요!', false),
+    makeCity(18, '베를린', '베를린', '독일', '🇩🇪', 'g4', 18, [2, 14, 45, 80], '브란덴부르크 문과 예술이 살아 숨 쉬는 독일의 수도'),
+    makeCity(19, '오타와', '오타와', '캐나다', '🇨🇦', 'g4', 20, [2, 16, 50, 85], '단풍나무와 평화탑이 멋진 캐나다의 수도'),
 
-    // Line 2 (Top, 20~29)
-    makeSpecial(20, 'welfare_receive', '사회복지기금', '복지기금', '🎁', '모여있는 사회복지기금을 모두 받아요! (비어있으면 축제 찬스!)', true),
-    makeCity(21, '부에노스아이레스', '부에노스', '아르헨티나', '🇦🇷', 'g5', 22, [9, 22, 55, 95, 160], '오벨리스크', '🗼'),
-    makeSpecial(22, 'key', '황금열쇠', '황금열쇠', '🔑', '두근두근 행운의 황금열쇠 카드!', false),
-    makeCity(23, '상파울루', '상파울루', '브라질', '🇧🇷', 'g5', 24, [10, 24, 60, 100, 170], '삼바 스타디움', '🏟️'),
-    makeCity(24, '시드니', '시드니', '호주', '🇦🇺', 'g5', 24, [10, 24, 60, 100, 170], '오페라 하우스', '🎭'),
-    makeTourist(25, '부산', '부산', '대한민국', '🇰🇷', 50, 60, '🌊', '광안대교가 빛나는 해양도시! 인수 불가'),
-    makeCity(26, '하와이', '하와이', '미국', '🇺🇸', 'g6', 26, [11, 26, 65, 110, 185], '와이키키 리조트', '🌺'),
-    makeCity(27, '리스본', '리스본', '포르투갈', '🇵🇹', 'g6', 26, [11, 26, 65, 110, 185], '벨렝 탑', '🏰'),
-    makeTourist(28, '퀸 엘리자베스 호', '유람선', '초호화선', '🚢', 30, 35, '🚢', '세계 일주 초호화 크루즈! 인수 불가'),
-    makeCity(29, '마드리드', '마드리드', '스페인', '🇪🇸', 'g6', 28, [12, 28, 70, 120, 200], '로열 스타디움', '⚽'),
+    // Line 2 (상단, 좌→우, 20~29)
+    makeCornerOrEvent(20, 'welfare_receive', '사회복지기금', '복지기금', '🎁', '사회복지기금 접수처에 모아둔 기금을 한 번에 모두 받아요!', true),
+    makeCity(21, '부에노스아이레스', '부에노스', '아르헨티나', '🇦🇷', 'g5', 22, [2, 18, 55, 95], '남미의 파리라 불리는 정열의 도시'),
+    makeCornerOrEvent(22, 'key', '황금열쇠', '황금열쇠', '🔑', '행운이 가득한 황금열쇠 카드를 1장 뽑아요!', false),
+    makeCity(23, '상파울루', '상파울루', '브라질', '🇧🇷', 'g5', 24, [2, 20, 60, 100], '축구와 삼바의 열기가 넘치는 남미 최대 도시'),
+    makeCity(24, '시드니', '시드니', '호주', '🇦🇺', 'g5', 24, [2, 20, 60, 100], '오페라 하우스와 하버 브리지가 빛나는 호주의 항구 도시'),
+    makeSpecialAsset(25, '부산', '부산', '대한민국', '🇰🇷', 50, 60, '🌊', '해운대와 광안대교가 멋진 대한민국 제2의 도시! 통행료 60만 원'),
+    makeCity(26, '하와이', '하와이', '미국', '🇺🇸', 'g6', 26, [3, 22, 65, 110], '와이키키 해변과 훌라춤이 반겨주는 태평양의 낙원'),
+    makeCity(27, '리스본', '리스본', '포르투갈', '🇵🇹', 'g6', 26, [3, 22, 65, 110], '노란 트램이 언덕을 달리는 대서양의 낭만 도시'),
+    makeSpecialAsset(28, '퀸 엘리자베스 호', '유람선', '호화유람선', '🚢', 30, 25, '🚢', '전 세계 바다를 누비는 초호화 크루즈 여객선! 통행료 25만 원'),
+    makeCity(29, '마드리드', '마드리드', '스페인', '🇪🇸', 'g6', 28, [3, 24, 70, 120], '왕궁과 열정적인 축구 경기장이 유명한 스페인의 수도'),
 
-    // Line 3 (Right, 30~39)
-    makeSpecial(30, 'space', '우주여행', '우주여행', '🚀', '다음 턴에 로켓을 타고 보드 어디든 날아가요!', true),
-    makeCity(31, '도쿄', '도쿄', '일본', '🇯🇵', 'g7', 30, [13, 30, 75, 130, 215], '도쿄 타워', '🗼'),
-    makeTourist(32, '컬럼비아호', '컬럼비아', '우주왕복선', '🛸', 45, 45, '🛸', '우주여행 탑승료 20만 원을 받는 우주선!'),
-    makeCity(33, '파리', '파리', '프랑스', '🇫🇷', 'g7', 32, [14, 32, 80, 140, 230], '에펠탑', '🗼'),
-    makeCity(34, '로마', '로마', '이탈리아', '🇮🇹', 'g7', 32, [14, 32, 80, 140, 230], '콜로세움', '🏟️'),
-    makeSpecial(35, 'key', '황금열쇠', '황금열쇠', '🔑', '두근두근 행운의 황금열쇠 카드!', false),
-    makeCity(36, '런던', '런던', '영국', '🇬🇧', 'g8', 35, [16, 36, 90, 160, 260], '빅벤 시계탑', '🕰️'),
-    makeCity(37, '뉴욕', '뉴욕', '미국', '🇺🇸', 'g8', 35, [16, 36, 90, 160, 260], '자유의 여신상', '🗽'),
-    makeSpecial(38, 'welfare_pay', '사회복지기금 접수', '기금접수', '💝', '사회복지기금 15만 원을 저금통에 기부해요!', false),
-    makeTourist(39, '서울', '서울', '대한민국', '🇰🇷', 100, 200, '👑', '부루마불 최고 명품 도시! 남산타워가 우뚝!', true)
+    // Line 3 (우측, 상→하, 30~39)
+    makeCornerOrEvent(30, 'space', '우주여행', '우주여행', '🚀', '다음 턴에 보드판에서 가고 싶은 칸으로 어디든 로켓 여행! (컬럼비아호 주인이 있으면 탑승료 20만 원)', true),
+    makeCity(31, '도쿄', '도쿄', '일본', '🇯🇵', 'g7', 30, [3, 26, 75, 130], '도쿄타워와 활기찬 거리가 어우러진 일본의 수도'),
+    makeSpecialAsset(32, '컬럼비아호', '컬럼비아', '우주왕복선', '🛸', 45, 40, '🛸', '통행료 40만 원! 다른 사람이 우주여행을 출발할 때도 탑승료 20만 원을 받아요'),
+    makeCity(33, '파리', '파리', '프랑스', '🇫🇷', 'g7', 32, [3, 28, 80, 140], '에펠탑과 루브르 박물관이 있는 예술의 도시'),
+    makeCity(34, '로마', '로마', '이탈리아', '🇮🇹', 'g7', 32, [3, 28, 80, 140], '콜로세움과 트레비 분수가 있는 천년 역사의 도시'),
+    makeCornerOrEvent(35, 'key', '황금열쇠', '황금열쇠', '🔑', '행운이 가득한 황금열쇠 카드를 1장 뽑아요!', false),
+    makeCity(36, '런던', '런던', '영국', '🇬🇧', 'g8', 35, [4, 30, 90, 160], '빅벤 시계탑과 빨간 2층 버스의 도시'),
+    makeCity(37, '뉴욕', '뉴욕', '미국', '🇺🇸', 'g8', 35, [4, 30, 90, 160], '자유의 여신상과 타임스퀘어가 반짝이는 세계의 중심'),
+    makeCornerOrEvent(38, 'welfare_pay', '사회복지기금 접수', '기금접수', '💝', '사회복지기금 15만 원을 저금통에 납부해요!', false),
+    makeSpecialAsset(39, '서울', '서울', '대한민국', '🇰🇷', 100, 200, '👑', '오리지널 부루마불 최강의 땅! 구입 100만 원, 통행료 무려 200만 원!', true)
   ];
 
-  // 귀여운 6종 캐릭터 (초등학생 취향 저격!)
+  // 귀여운 6종 캐릭터 말
   const CHARACTERS = [
-    {
-      id: 'leo',
-      name: '레오',
-      title: '용감한 사자 탐험가',
-      emoji: '🦁',
-      color: '#ef4444',
-      light: '#fee2e2',
-      dark: '#b91c1c',
-      shadow: 'rgba(239, 68, 68, 0.35)'
-    },
-    {
-      id: 'ruby',
-      name: '루비',
-      title: '똑똑한 토끼 파일럿',
-      emoji: '🐰',
-      color: '#2563eb',
-      light: '#dbeafe',
-      dark: '#1d4ed8',
-      shadow: 'rgba(37, 99, 235, 0.35)'
-    },
-    {
-      id: 'popo',
-      name: '포포',
-      title: '느긋한 판다 선장',
-      emoji: '🐼',
-      color: '#10b981',
-      light: '#d1fae5',
-      dark: '#047857',
-      shadow: 'rgba(16, 185, 129, 0.35)'
-    },
-    {
-      id: 'coco',
-      name: '코코',
-      title: '재빠른 여우 마법사',
-      emoji: '🦊',
-      color: '#f59e0b',
-      light: '#fef3c7',
-      dark: '#b45309',
-      shadow: 'rgba(245, 158, 11, 0.35)'
-    },
-    {
-      id: 'dino',
-      name: '디노',
-      title: '씩씩한 공룡 우주인',
-      emoji: '🦖',
-      color: '#8b5cf6',
-      light: '#ede9fe',
-      dark: '#6d28d9',
-      shadow: 'rgba(139, 92, 246, 0.35)'
-    },
-    {
-      id: 'momo',
-      name: '모모',
-      title: '럭키 고양이 기사',
-      emoji: '🐱',
-      color: '#ec4899',
-      light: '#fce7f3',
-      dark: '#be185d',
-      shadow: 'rgba(236, 72, 153, 0.35)'
-    }
+    { id: 'leo',  name: '레오', title: '용감한 사자',   emoji: '🦁', color: '#dc2626', light: '#fee2e2', dark: '#991b1b' },
+    { id: 'ruby', name: '루비', title: '똑똑한 토끼',   emoji: '🐰', color: '#2563eb', light: '#dbeafe', dark: '#1e40af' },
+    { id: 'popo', name: '포포', title: '느긋한 판다',   emoji: '🐼', color: '#16a34a', light: '#dcfce7', dark: '#166534' },
+    { id: 'coco', name: '코코', title: '재빠른 여우',   emoji: '🦊', color: '#d97706', light: '#fef3c7', dark: '#92400e' },
+    { id: 'dino', name: '디노', title: '씩씩한 공룡',   emoji: '🦖', color: '#7c3aed', light: '#ede9fe', dark: '#5b21b6' },
+    { id: 'momo', name: '모모', title: '럭키 고양이',   emoji: '🐱', color: '#db2777', light: '#fce7f3', dark: '#9d174d' }
   ];
 
-  // 황금열쇠 20종 (오리지널 부루마불 감성 + 모두의마블 축제/천사카드)
+  // 오리지널 부루마불 지폐권종 (지폐 비주얼 표시용)
+  const BANKNOTES = [
+    { value: 50, label: '50만', color: '#ea580c', bg: '#ffedd5' },
+    { value: 10, label: '10만', color: '#16a34a', bg: '#dcfce7' },
+    { value: 5,  label: '5만',  color: '#2563eb', bg: '#dbeafe' },
+    { value: 1,  label: '1만',  color: '#db2777', bg: '#fce7f3' }
+  ];
+
+  // 오리지널 씨앗사 부루마불 정통 황금열쇠 24장!
   const GOLDEN_KEYS = [
-    { id: 'escape', title: '무인도 탈출권', icon: '🗝️', kind: 'keep', item: 'escape', desc: '무인도에 갇혔을 때 바로 탈출할 수 있는 마법 열쇠! (보관 가능)' },
-    { id: 'angel', title: '천사 우대권', icon: '😇', kind: 'keep', item: 'angel', desc: '상대방 도시에 도착했을 때 통행료를 1번 무료로 면제! (보관 가능)' },
-    { id: 'festival', title: '세계 축제 개최!', icon: '🎪', kind: 'festival', desc: '내가 가진 도시 1곳에 신나는 축제를 열어 통행료를 2배로 올려요!' },
-    { id: 'lottery', title: '행운의 복권 당첨!', icon: '🎉', kind: 'gain', amount: 30, desc: '와우! 세계 여행 복권에 당첨되어 30만 원을 받아요!' },
-    { id: 'nobel', title: '노벨 평화상 수상', icon: '🏅', kind: 'gain', amount: 30, desc: '훌륭한 활약으로 노벨 평화상 상금 30만 원을 받아요!' },
-    { id: 'scholarship', title: '어린이 장학금', icon: '🎓', kind: 'gain', amount: 15, desc: '열심히 세계를 공부한 보상으로 장학금 15만 원을 받아요!' },
-    { id: 'pension', title: '저축 만기 축하', icon: '💰', kind: 'gain', amount: 20, desc: '차곡차곡 모은 세계여행 적금이 만기! 20만 원을 받아요!' },
-    { id: 'birthday', title: '생일 축하 파티!', icon: '🎂', kind: 'collect_all', amount: 5, desc: '오늘은 내 생일! 다른 모든 친구들에게 축하금 5만 원씩 받아요!' },
-    { id: 'highway', title: '고속도로 질주!', icon: '🏎️', kind: 'move_to', target: 0, collectSalary: true, desc: '출발지까지 논스톱 직행! 월급 20만 원도 함께 받아요!' },
-    { id: 'space_invite', title: '우주여행 초대권', icon: '🚀', kind: 'move_to', target: 30, collectSalary: false, desc: '우주정거장으로 즉시 이동! 다음 턴에 원하는 도시로 날아가요!' },
-    { id: 'jeju_trip', title: '제주도 수학여행', icon: '🏝️', kind: 'move_to', target: 5, collectSalary: true, desc: '신나는 제주도로 바로 이동해요! 출발을 지나면 월급도 쏙!' },
-    { id: 'seoul_trip', title: '서울 관광 초대', icon: '🇰🇷', kind: 'move_to', target: 39, collectSalary: false, desc: '대한민국 수도 서울로 즉시 이동해요!' },
-    { id: 'back3', title: '앗! 지갑을 흘렸어', icon: '⏪', kind: 'move_rel', steps: -3, desc: '깜빡하고 물건을 두고 왔어요! 뒤로 3칸 이동해요.' },
-    { id: 'forward2', title: '순풍에 돛 달고!', icon: '⏩', kind: 'move_rel', steps: 2, desc: '시원한 바람을 타고 앞으로 2칸 더 신나게 이동해요!' },
-    { id: 'island_go', title: '폭풍우로 무인도행', icon: '🌪️', kind: 'go_island', desc: '갑자기 폭풍우가 몰아쳐 무인도로 떠내려갔어요!' },
-    { id: 'hospital', title: '감기 예방접종', icon: '🏥', kind: 'pay_bank', amount: 10, desc: '건강한 여행을 위해 병원비 10만 원을 내요.' },
-    { id: 'speeding', title: '과속 딱지 주의!', icon: '🚓', kind: 'pay_welfare', amount: 15, desc: '신호를 어겨 벌금 15만 원을 사회복지기금에 넣어요!' },
-    { id: 'donate', title: '따뜻한 기부 천사', icon: '💝', kind: 'pay_welfare', amount: 10, desc: '어려운 이웃을 돕기 위해 10만 원을 사회복지기금에 기부해요!' },
-    { id: 'repair', title: '건물 안전 점검', icon: '🛠️', kind: 'repair', villaFee: 3, buildingFee: 5, hotelFee: 8, desc: '내 건물을 튼튼하게! 별장 3만, 빌딩 5만, 호텔·랜드마크 8만 원씩 수리비를 내요.' },
-    { id: 'bonus_oddeven', title: '마법 주사위 선물', icon: '🎲', kind: 'oddeven', amount: 1, desc: '홀/짝 주사위 아이템을 1개 더 선물로 받아요!' }
+    { id: 'free_pass_1', title: '우대권', icon: '🎫', kind: 'keep', item: 'pass', desc: '다른 사람의 도시에 도착했을 때 통행료를 1번 면제받아요! (보관 가능)' },
+    { id: 'free_pass_2', title: '우대권', icon: '🎫', kind: 'keep', item: 'pass', desc: '다른 사람의 도시에 도착했을 때 통행료를 1번 면제받아요! (보관 가능)' },
+    { id: 'escape_1', title: '무인도 탈출권', icon: '🗝️', kind: 'keep', item: 'escape', desc: '무인도에 갇혔을 때 바로 탈출할 수 있는 특수 열쇠! (보관 가능)' },
+    { id: 'escape_2', title: '무인도 탈출권', icon: '🗝️', kind: 'keep', item: 'escape', desc: '무인도에 갇혔을 때 바로 탈출할 수 있는 특수 열쇠! (보관 가능)' },
+    { id: 'half_sale', title: '반액 대매출!', icon: '🏷️', kind: 'half_sale', desc: '은행 긴급 매각! 내가 가진 가장 비싼 도시 1곳을 은행에 반값(50%)으로 팔아야 해요.' },
+    { id: 'income_tax', title: '정기종합소득세', icon: '🧾', kind: 'building_tax', villaFee: 3, buildingFee: 10, hotelFee: 15, desc: '건물 세금을 내요! 별장 3만, 빌딩 10만, 호텔 15만 원씩 은행에 납부합니다.' },
+    { id: 'repair', title: '건물 수리비', icon: '🛠️', kind: 'building_tax', villaFee: 3, buildingFee: 6, hotelFee: 10, desc: '건물을 안전하게 수리해요! 별장 3만, 빌딩 6만, 호텔 10만 원씩 은행에 납부합니다.' },
+    { id: 'security_fee', title: '방범비 납부', icon: '🛡️', kind: 'building_tax', villaFee: 1, buildingFee: 3, hotelFee: 5, desc: '도시 방범비를 내요! 별장 1만, 빌딩 3만, 호텔 5만 원씩 은행에 납부합니다.' },
+    { id: 'nobel', title: '노벨 평화상 수상', icon: '🏅', kind: 'gain', amount: 30, desc: '세계를 빛낸 공로로 노벨 평화상 상금 30만 원을 은행에서 받아요!' },
+    { id: 'lottery', title: '복권 당첨!', icon: '🎉', kind: 'gain', amount: 20, desc: '축하합니다! 세계여행 복권에 당첨되어 20만 원을 받아요!' },
+    { id: 'scholarship', title: '장학금 수여', icon: '🎓', kind: 'gain', amount: 10, desc: '성실한 세계여행 장학금으로 10만 원을 받아요!' },
+    { id: 'pension', title: '연금 혜택', icon: '💰', kind: 'gain', amount: 5, desc: '은행에서 여행 연금 5만 원을 받아요!' },
+    { id: 'birthday', title: '생일 축하합니다!', icon: '🎂', kind: 'collect_all', amount: 5, desc: '오늘은 즐거운 생일! 다른 모든 친구에게 축하금 5만 원씩 받아요!' },
+    { id: 'highway', title: '고속도로', icon: '🏎️', kind: 'move_to', target: 0, collectSalary: true, desc: '출발지까지 직행! 한 바퀴 월급 20만 원도 함께 받아요!' },
+    { id: 'space_invite', title: '우주여행 초대권', icon: '🚀', kind: 'move_to', target: 30, collectSalary: false, desc: '우주여행 승강장으로 이동! 다음 턴에 원하는 칸으로 날아가요!' },
+    { id: 'jeju_tour', title: '제주도 관광여행', icon: '🏝️', kind: 'move_to', target: 5, collectSalary: true, desc: '아름다운 제주도로 바로 이동해요! 출발을 지나면 월급도 받아요.' },
+    { id: 'busan_tour', title: '부산 관광여행', icon: '🌊', kind: 'move_to', target: 25, collectSalary: true, desc: '시원한 부산 바다로 바로 이동해요! 출발을 지나면 월급도 받아요.' },
+    { id: 'seoul_tour', title: '서울 관광여행', icon: '🇰🇷', kind: 'move_to', target: 39, collectSalary: false, desc: '대한민국 수도 서울로 즉시 이동해요!' },
+    { id: 'concorde_trip', title: '콩코드 여객기 여행', icon: '✈️', kind: 'move_to', target: 15, collectSalary: true, desc: '초음속 콩코드 여객기를 타러 이동해요!' },
+    { id: 'welfare_div', title: '사회복지기금 배당', icon: '🎁', kind: 'move_to', target: 20, collectSalary: true, desc: '사회복지기금 수령처로 즉시 이동! 쌓인 기금을 모두 받아요!' },
+    { id: 'back_2', title: '뒤로 2칸 이동', icon: '⏪', kind: 'move_rel', steps: -2, desc: '여행 가방을 두고 왔어요! 뒤로 2칸 돌아가요.' },
+    { id: 'back_3', title: '뒤로 3칸 이동', icon: '⏪', kind: 'move_rel', steps: -3, desc: '길을 잠깐 잘못 들었어요! 뒤로 3칸 돌아가요.' },
+    { id: 'go_island', title: '폭풍우! 무인도로', icon: '🌪️', kind: 'go_island', desc: '거센 파도를 만나 무인도로 떠내려갔어요!' },
+    { id: 'hospital', title: '병원비 & 해외유학', icon: '🏥', kind: 'pay_bank', amount: 10, desc: '여행 중 감기 치료와 견학 비용으로 10만 원을 은행에 내요.' }
   ];
-
-  // 라인별 구매 가능 칸 인덱스 (라인 독점 판정용)
-  const LINE_BUYABLE_TILES = [0, 1, 2, 3].map((lineIdx) =>
-    BOARD_TILES.filter((t) => t.line === lineIdx && (t.type === 'city' || t.type === 'tourist')).map((t) => t.index)
-  );
-
-  // 그룹별 도시 인덱스 (컬러 독점 판정용)
-  const GROUP_TILES = {};
-  Object.keys(COLOR_GROUPS).forEach((gid) => {
-    GROUP_TILES[gid] = BOARD_TILES.filter((t) => t.group === gid).map((t) => t.index);
-  });
-
-  const TOURIST_TILES = BOARD_TILES.filter((t) => t.type === 'tourist').map((t) => t.index);
 
   const api = {
     STARTING_CASH,
@@ -260,17 +205,14 @@
     WELFARE_FEE,
     ISLAND_BAIL,
     SPACE_FEE,
-    MAX_TURNS_SPEED,
-    TOURIST_WIN_COUNT,
-    TRIPLE_COLOR_WIN_COUNT,
+    SELL_RATE,
+    DEFAULT_TURN_LIMIT,
     COLOR_GROUPS,
     LINE_BUILD_COSTS,
     BOARD_TILES,
     CHARACTERS,
+    BANKNOTES,
     GOLDEN_KEYS,
-    LINE_BUYABLE_TILES,
-    GROUP_TILES,
-    TOURIST_TILES,
     getGridPosition
   };
 

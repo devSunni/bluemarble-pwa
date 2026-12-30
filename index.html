@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>부루마불 월드 — 4인용 세계여행 보드게임</title>
-  <meta name="description" content="오리지널 부루마불 40칸 세계여행과 모두의마블 랜드마크·독점 규칙이 만난 초등학생·가족용 4인 PWA 보드게임" />
-  <meta name="theme-color" content="#0284c7" />
+  <title>오리지널 부루마불 — 4인용 정통 세계여행 보드게임</title>
+  <meta name="description" content="씨앗사 정통 오리지널 부루마불 40칸 세계여행 보드게임! 별장·빌딩·호텔, 씨앗증서, 정통 황금열쇠 24장, 우대권, 무인도, 사회복지기금, 우주여행을 가족·친구 4인이 오프라인 PWA로 즐겨요." />
+  <meta name="theme-color" content="#0f766e" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="부루마불월드" />
+  <meta name="apple-mobile-web-app-title" content="부루마불" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="icon" type="image/png" href="./icon-192.png" />
@@ -28,12 +28,12 @@
   <section id="lobby-screen" class="lobby-screen" aria-label="게임 시작 로비">
     <div class="lobby-card">
       <header class="lobby-header">
-        <div class="lobby-badge">🌍 오리지널 40칸 + 모두의마블 랜드마크</div>
+        <div class="lobby-badge">🌍 씨앗사 정통 오리지널 40칸 세계여행</div>
         <h1 class="lobby-title">
           <span class="title-icon">🎲</span>
-          <span>부루마불 월드</span>
+          <span>오리지널 부루마불</span>
         </h1>
-        <p class="lobby-sub">친구·가족과 함께 떠나는 신나는 4인 세계여행 보드게임!</p>
+        <p class="lobby-sub">씨앗증서 · 별장·빌딩·호텔 · 황금열쇠 · 우주여행까지 정통 규칙 그대로!</p>
       </header>
 
       <!-- Resume Saved Game Banner -->
@@ -63,10 +63,10 @@
         </div>
 
         <div class="control-group">
-          <span class="control-label">게임 방식</span>
+          <span class="control-label">승부 방식</span>
           <div class="segmented" id="game-mode-group">
-            <button type="button" class="seg-btn active" data-mode="speed20">⚡ 20턴 스피드전</button>
-            <button type="button" class="seg-btn" data-mode="endless">♾️ 끝까지 무한전</button>
+            <button type="button" class="seg-btn active" data-mode="classic">♾️ 끝까지 정통전</button>
+            <button type="button" class="seg-btn" data-mode="turns25">⏱️ 25턴 자산 대결</button>
           </div>
         </div>
       </div>
@@ -76,9 +76,9 @@
 
       <!-- Footer CTA -->
       <div class="lobby-footer">
-        <button id="btn-lobby-rules" class="btn btn-sky" type="button">📖 게임 방법</button>
+        <button id="btn-lobby-rules" class="btn btn-sky" type="button">📖 정통 규칙</button>
         <button id="btn-install-lobby" class="btn btn-amber hidden" type="button">📲 앱 설치</button>
-        <button id="btn-start-game" class="btn btn-hero" type="button">🚀 세계여행 출발!</button>
+        <button id="btn-start-game" class="btn btn-hero" type="button">🎲 세계여행 출발!</button>
       </div>
     </div>
   </section>
@@ -90,9 +90,10 @@
       <div class="mobile-brand">
         <span class="brand-emoji">🌍</span>
         <span class="brand-name">부루마불</span>
-        <span id="mobile-round-pill" class="round-pill">1 / 20턴</span>
+        <span id="mobile-round-pill" class="round-pill">1턴</span>
       </div>
       <div class="topbar-tools">
+        <button class="icon-btn" data-action="open-wallet" title="내 증서·지폐함" type="button">📜</button>
         <button class="icon-btn" data-action="toggle-sfx" title="효과음 켜기/끄기" type="button">🔊</button>
         <button class="icon-btn" data-action="toggle-tts" title="한국어 음성 안내" type="button">🗣️</button>
         <button class="icon-btn" data-action="toggle-speed" title="진행 속도" type="button">1x</button>
@@ -106,35 +107,34 @@
 
     <!-- Main 2-Column Tabletop Workspace -->
     <div class="tabletop-layout">
-      <!-- LEFT: 40-Tile Square Board -->
-      <section class="board-stage" aria-label="40칸 세계여행 보드">
+      <!-- LEFT: 40-Tile Square Classic Board -->
+      <section class="board-stage" aria-label="40칸 오리지널 부루마불 보드">
         <div class="board-frame">
           <div id="board-grid" class="board-grid">
             <!-- Center Arena (occupies rows 2..10, cols 2..10) -->
             <div class="board-center">
-              <!-- Subtle World Map & Compass SVG Watermark -->
+              <!-- Classic World Map & Compass SVG Watermark -->
               <svg class="center-watermark" viewBox="0 0 400 400" aria-hidden="true">
                 <defs>
-                  <radialGradient id="globeGrad" cx="50%" cy="45%" r="50%">
-                    <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.9" />
-                    <stop offset="100%" stop-color="#bae6fd" stop-opacity="0.35" />
+                  <radialGradient id="classicGlobe" cx="50%" cy="45%" r="50%">
+                    <stop offset="0%" stop-color="#ecfdf5" stop-opacity="0.95" />
+                    <stop offset="100%" stop-color="#a7f3d0" stop-opacity="0.38" />
                   </radialGradient>
                 </defs>
-                <circle cx="200" cy="200" r="165" fill="url(#globeGrad)" stroke="#7dd3fc" stroke-width="2" stroke-dasharray="6 6" />
-                <ellipse cx="200" cy="200" rx="165" ry="62" fill="none" stroke="#93c5fd" stroke-width="1.2" opacity="0.55" />
-                <ellipse cx="200" cy="200" rx="85" ry="165" fill="none" stroke="#93c5fd" stroke-width="1.2" opacity="0.55" />
-                <line x1="35" y1="200" x2="365" y2="200" stroke="#93c5fd" stroke-width="1.2" opacity="0.5" />
-                <line x1="200" y1="35" x2="200" y2="365" stroke="#93c5fd" stroke-width="1.2" opacity="0.5" />
-                <!-- Stylized cute continents -->
-                <path d="M95,145 Q130,115 168,132 Q188,150 175,180 Q150,192 122,186 Q90,175 95,145 Z" fill="#86efac" opacity="0.45" />
-                <path d="M210,120 Q268,105 305,138 Q322,175 288,195 Q250,202 224,180 Q198,155 210,120 Z" fill="#86efac" opacity="0.45" />
-                <path d="M135,215 Q162,212 175,248 Q168,288 145,295 Q125,270 135,215 Z" fill="#86efac" opacity="0.42" />
-                <path d="M245,228 Q288,225 302,258 Q290,285 256,282 Q238,262 245,228 Z" fill="#86efac" opacity="0.42" />
+                <circle cx="200" cy="200" r="168" fill="url(#classicGlobe)" stroke="#34d399" stroke-width="2" stroke-dasharray="6 5" />
+                <ellipse cx="200" cy="200" rx="168" ry="62" fill="none" stroke="#6ee7b7" stroke-width="1.3" opacity="0.65" />
+                <ellipse cx="200" cy="200" rx="84" ry="168" fill="none" stroke="#6ee7b7" stroke-width="1.3" opacity="0.65" />
+                <line x1="32" y1="200" x2="368" y2="200" stroke="#6ee7b7" stroke-width="1.3" opacity="0.55" />
+                <line x1="200" y1="32" x2="200" y2="368" stroke="#6ee7b7" stroke-width="1.3" opacity="0.55" />
+                <path d="M95,145 Q130,115 168,132 Q188,150 175,180 Q150,192 122,186 Q90,175 95,145 Z" fill="#86efac" opacity="0.55" />
+                <path d="M210,120 Q268,105 305,138 Q322,175 288,195 Q250,202 224,180 Q198,155 210,120 Z" fill="#86efac" opacity="0.55" />
+                <path d="M135,215 Q162,212 175,248 Q168,288 145,295 Q125,270 135,215 Z" fill="#86efac" opacity="0.5" />
+                <path d="M245,228 Q288,225 302,258 Q290,285 256,282 Q238,262 245,228 Z" fill="#86efac" opacity="0.5" />
               </svg>
 
-              <!-- Center Top Widgets: Welfare Piggy Bank & Golden Key Deck -->
+              <!-- Center Top Row: Classic Welfare Box + Title Emblem + Golden Key Stack -->
               <div class="center-top-row">
-                <div class="center-widget welfare-widget" title="사회복지기금 수령처에 도착하면 적립액을 모두 받아요!">
+                <div class="center-widget welfare-widget" title="사회복지기금 수령처(20번 칸)에 도착하면 적립액을 모두 받아요!">
                   <span class="widget-icon">🎁</span>
                   <div class="widget-text">
                     <span class="widget-label">사회복지기금</span>
@@ -143,20 +143,24 @@
                 </div>
 
                 <div class="center-logo-pill">
-                  <span class="center-brand">부루마불 월드</span>
-                  <span class="center-win-hint">🏆 컬러3 · 라인1 · 관광4</span>
+                  <span class="center-brand">부루마불</span>
+                  <span class="center-win-hint">
+                    <span class="legend-chip"><i class="b-block b-villa"></i>별장</span>
+                    <span class="legend-chip"><i class="b-block b-building"></i>빌딩</span>
+                    <span class="legend-chip"><i class="b-block b-hotel"></i>호텔</span>
+                  </span>
                 </div>
 
-                <div class="center-widget key-widget" title="황금열쇠 카드 덱">
+                <div class="center-widget key-widget" title="정통 황금열쇠 카드 놓는 자리">
                   <span class="widget-icon">🔑</span>
                   <div class="widget-text">
                     <span class="widget-label">황금열쇠</span>
-                    <strong id="key-deck-count" class="widget-value">20장</strong>
+                    <strong id="key-deck-count" class="widget-value">24장</strong>
                   </div>
                 </div>
               </div>
 
-              <!-- Center Main Stage: Turn Banner + 3D Dice + Dramatic Splash -->
+              <!-- Center Main Stage: Turn Banner + 3D Dice Tray + Splash -->
               <div class="center-stage">
                 <div id="turn-banner" class="turn-banner">
                   <span id="turn-banner-emoji" class="turn-emoji">🦁</span>
@@ -170,7 +174,6 @@
 
                 <div id="dice-result-pill" class="dice-result-pill hidden">🎲 합계 7</div>
 
-                <!-- Dramatic Splash Overlay inside Center -->
                 <div id="center-splash" class="center-splash hidden">
                   <div id="center-splash-icon" class="splash-icon">✨</div>
                   <div id="center-splash-title" class="splash-title">DOUBLE!</div>
@@ -178,10 +181,9 @@
                 </div>
               </div>
 
-              <!-- Center Bottom Prompt Bar (Space Travel / Festival Mode / Tip) -->
+              <!-- Center Bottom Prompt Bar -->
               <div id="center-bottom-bar" class="center-bottom-bar">
-                <span id="center-tip-text">💡 도시를 누르면 통행료와 랜드마크 정보를 볼 수 있어요!</span>
-                <button id="btn-cancel-select" class="btn btn-ghost btn-xs hidden" type="button">취소</button>
+                <span id="center-tip-text">💡 보드 칸을 누르면 씨앗증서와 통행료를 볼 수 있어요!</span>
               </div>
             </div>
 
@@ -199,14 +201,14 @@
         <div class="side-header">
           <div class="side-title-group">
             <span class="side-logo">🌍 부루마불</span>
-            <span id="desktop-round-pill" class="round-pill">1 / 20턴</span>
+            <span id="desktop-round-pill" class="round-pill">1턴</span>
           </div>
           <div class="topbar-tools">
             <button id="btn-install-game" class="icon-btn icon-btn-amber hidden" title="앱 설치" type="button">📲</button>
             <button class="icon-btn" data-action="toggle-sfx" title="효과음 켜기/끄기" type="button">🔊</button>
             <button class="icon-btn" data-action="toggle-tts" title="한국어 음성 안내" type="button">🗣️</button>
             <button class="icon-btn" data-action="toggle-speed" title="진행 속도" type="button">1x</button>
-            <button class="icon-btn" data-action="open-rules" title="게임 방법" type="button">❓</button>
+            <button class="icon-btn" data-action="open-rules" title="정통 규칙" type="button">❓</button>
             <button class="icon-btn" data-action="open-lobby" title="로비로" type="button">🏠</button>
           </div>
         </div>
@@ -214,43 +216,25 @@
         <!-- 4 Players Status Cards -->
         <div id="players-panel" class="players-panel"></div>
 
-        <!-- Dice & Action Control Dock -->
+        <!-- Clean Classic Dice & Deed Wallet Dock -->
         <div class="control-dock" id="control-dock">
-          <!-- Odd / Even Magic Item Row -->
-          <div class="oddeven-row">
-            <span class="oddeven-label">✨ 홀/짝 찬스 <strong id="oddeven-count">×2</strong></span>
-            <div class="oddeven-btns">
-              <button id="btn-pick-odd" class="chip-btn" type="button">홀수</button>
-              <button id="btn-pick-even" class="chip-btn" type="button">짝수</button>
-            </div>
-          </div>
-
-          <!-- Power Gauge Bar -->
-          <div class="gauge-wrap" aria-label="주사위 파워 게이지">
-            <div class="gauge-zones">
-              <span>약 2~6</span>
-              <span>중 6~9</span>
-              <span>강 8~12</span>
-            </div>
-            <div class="gauge-track">
-              <div id="gauge-fill" class="gauge-fill"></div>
-              <div id="gauge-needle" class="gauge-needle"></div>
-            </div>
-          </div>
-
-          <!-- Giant Roll Button -->
           <button id="btn-roll" class="btn-roll" type="button">
             <span class="roll-dice-icon">🎲</span>
             <span class="roll-text-wrap">
               <strong id="btn-roll-main">주사위 굴리기!</strong>
-              <small id="btn-roll-sub">탭하거나 꾹 눌러 파워 조절</small>
+              <small id="btn-roll-sub">같은 숫자가 나오면 더블로 한 번 더!</small>
             </span>
+          </button>
+
+          <button id="btn-open-wallet" class="btn-wallet" data-action="open-wallet" type="button">
+            <span>📜</span>
+            <span id="wallet-btn-label">내 씨앗증서 · 지폐 보기</span>
           </button>
         </div>
 
-        <!-- Compact Live Event Log -->
+        <!-- Live Event Log -->
         <div class="log-panel">
-          <div class="log-header">📢 세계여행 소식</div>
+          <div class="log-header">📢 세계여행 기록</div>
           <ul id="game-log-list" class="log-list"></ul>
         </div>
       </aside>
@@ -262,7 +246,7 @@
     <div id="modal-card" class="modal-card">
       <div id="modal-header" class="modal-header">
         <div class="modal-header-left">
-          <span id="modal-icon" class="modal-icon">🏛️</span>
+          <span id="modal-icon" class="modal-icon">📜</span>
           <div>
             <div id="modal-kicker" class="modal-kicker">씨앗증서</div>
             <h2 id="modal-title" class="modal-title">파리</h2>

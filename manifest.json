@@ -1,15 +1,15 @@
 {
   "id": "./",
-  "name": "부루마불 월드 — 4인용 세계여행 보드게임",
-  "short_name": "부루마불월드",
-  "description": "오리지널 부루마불 40칸 세계여행과 모두의마블 랜드마크·독점 규칙을 결합한 4인용 오프라인 PWA 보드게임",
+  "name": "오리지널 부루마불 — 4인용 정통 세계여행 보드게임",
+  "short_name": "부루마불",
+  "description": "씨앗사 정통 오리지널 부루마불 40칸 세계여행 오프라인 PWA 보드게임 (씨앗증서 · 별장·빌딩·호텔 · 정통 황금열쇠 24장)",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#e0f2fe",
-  "theme_color": "#0284c7",
+  "background_color": "#ccfbf1",
+  "theme_color": "#0f766e",
   "categories": ["games", "family", "kids"],
   "icons": [
     {

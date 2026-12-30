@@ -15,8 +15,10 @@
   }
 
   function createGame(config = {}, rng = Math.random) {
-    const mode = config.mode === 'endless' ? 'endless' : 'speed20';
-    const maxTurns = mode === 'speed20' ? (config.maxTurns || Data.MAX_TURNS_SPEED) : Infinity;
+    // mode: 'classic' (최후의 1인 무한전) | 'turns25' (25턴 자산 대결)
+    const mode = config.mode === 'turns25' ? 'turns25' : 'classic';
+    const maxTurns = mode === 'turns25' ? (config.maxTurns || Data.DEFAULT_TURN_LIMIT) : Infinity;
+
     const rawPlayers = Array.isArray(config.players) && config.players.length >= 2
       ? config.players.slice(0, 4)
       : [
@@ -36,7 +38,7 @@
         color: char.color,
         light: char.light,
         dark: char.dark,
-        type: p.type || (idx === 0 ? 'human' : 'ai_normal'), // 'human' | 'ai_easy' | 'ai_normal'
+        type: p.type || (idx === 0 ? 'human' : 'ai_normal'),
         cash: Data.STARTING_CASH,
         pos: 0,
         laps: 0,
@@ -44,41 +46,38 @@
         islandTurns: 0,
         spaceReady: false,
         escapeCards: 0,
-        angelCards: 0,
-        oddEvenItems: 2,
+        passCards: 0, // 정통 우대권!
         doubleStreak: 0,
         stats: {
           rolls: 0,
           doubles: 0,
-          landmarks: 0,
-          takeovers: 0,
+          hotels: 0,
           tollsEarned: 0
         }
       };
     });
 
-    // 타일 소유 상태 (40칸)
+    // 40칸 소유 현황 (오리지널: ownerId, level: 0=대지, 1=별장, 2=빌딩, 3=호텔)
     const ownership = Data.BOARD_TILES.map(() => ({
       ownerId: null,
-      level: 0,      // city: 0=대지, 1=별장, 2=빌딩, 3=호텔, 4=랜드마크 / tourist: 0
-      festival: 1    // 1=없음, 2=x2, 3=x3, 4=x4, 5=x5
+      level: 0
     }));
 
     return {
-      version: 1,
+      version: 2,
       mode,
       maxTurns,
       round: 1,
       turnIndex: 0,
-      phase: 'ready', // 'ready' | 'rolling' | 'moving' | 'action' | 'space_select' | 'festival_select' | 'gameover'
+      phase: 'ready', // 'ready' | 'rolling' | 'moving' | 'action' | 'space_select' | 'gameover'
       welfareFund: 0,
       lastDice: [1, 1],
       lastWasDouble: false,
       players,
       ownership,
       keyDeck: shuffle(Data.GOLDEN_KEYS.map((k) => k.id), rng),
-      winner: null, // { playerId, reason, reasonText }
-      logs: [{ text: '🌍 부루마불 월드 세계여행을 시작합니다!', tone: 'info' }]
+      winner: null,
+      logs: [{ text: '🌍 정통 오리지널 부루마불 세계여행을 시작합니다!', tone: 'info' }]
     };
   }
 
@@ -90,67 +89,46 @@
     return state.players.filter((p) => !p.bankrupt);
   }
 
-  function getColorMonopolyGroups(state, playerId) {
-    const owned = [];
-    for (const [gid, indices] of Object.entries(Data.GROUP_TILES)) {
-      if (indices.length > 0 && indices.every((idx) => state.ownership[idx].ownerId === playerId)) {
-        owned.push(gid);
-      }
-    }
-    return owned;
-  }
-
-  function hasColorMonopoly(state, playerId, groupId) {
-    const indices = Data.GROUP_TILES[groupId];
-    if (!indices || !indices.length) return false;
-    return indices.every((idx) => state.ownership[idx].ownerId === playerId);
-  }
-
-  function getLineMonopolies(state, playerId) {
-    const lines = [];
-    Data.LINE_BUYABLE_TILES.forEach((indices, lineIdx) => {
-      if (indices.length > 0 && indices.every((idx) => state.ownership[idx].ownerId === playerId)) {
-        lines.push(lineIdx);
-      }
-    });
-    return lines;
-  }
-
-  function getTouristCount(state, playerId) {
-    return Data.TOURIST_TILES.filter((idx) => state.ownership[idx].ownerId === playerId).length;
-  }
-
   function getTileInvestedValue(state, tileIndex) {
     const tile = Data.BOARD_TILES[tileIndex];
     const own = state.ownership[tileIndex];
     if (!own || own.ownerId === null) return 0;
-    if (tile.type === 'tourist') return tile.price;
+    if (tile.type === 'special_asset') return tile.price;
     if (tile.type !== 'city') return 0;
     let total = tile.price;
     if (own.level >= 1) total += tile.build.villa;
     if (own.level >= 2) total += tile.build.building;
     if (own.level >= 3) total += tile.build.hotel;
-    if (own.level >= 4) total += tile.build.landmark;
     return total;
   }
 
   function getTileSellValue(state, tileIndex) {
-    return Math.max(1, Math.round(getTileInvestedValue(state, tileIndex) * 0.7));
+    // 오리지널 부루마불 반액(50%) 매각 규칙
+    return Math.max(1, Math.floor(getTileInvestedValue(state, tileIndex) * Data.SELL_RATE));
+  }
+
+  function getBuildingsOnlySellValue(state, tileIndex) {
+    const tile = Data.BOARD_TILES[tileIndex];
+    const own = state.ownership[tileIndex];
+    if (!tile || tile.type !== 'city' || !own || own.ownerId === null || own.level <= 0) return 0;
+    let bVal = 0;
+    if (own.level >= 1) bVal += tile.build.villa;
+    if (own.level >= 2) bVal += tile.build.building;
+    if (own.level >= 3) bVal += tile.build.hotel;
+    return Math.max(1, Math.floor(bVal * Data.SELL_RATE));
   }
 
   function getBuildCost(state, tileIndex, targetLevel) {
     const tile = Data.BOARD_TILES[tileIndex];
     if (tile.type !== 'city') return 0;
     const own = state.ownership[tileIndex];
-    let cost = 0;
-    const isUnowned = own.ownerId === null;
-    const currentLevel = isUnowned ? -1 : own.level;
+    const currentLevel = own.ownerId === null ? -1 : own.level;
     if (targetLevel <= currentLevel) return 0;
+    let cost = 0;
     if (currentLevel < 0 && targetLevel >= 0) cost += tile.price;
     if (currentLevel < 1 && targetLevel >= 1) cost += tile.build.villa;
     if (currentLevel < 2 && targetLevel >= 2) cost += tile.build.building;
     if (currentLevel < 3 && targetLevel >= 3) cost += tile.build.hotel;
-    if (currentLevel < 4 && targetLevel >= 4) cost += tile.build.landmark;
     return cost;
   }
 
@@ -159,13 +137,13 @@
     if (tile.type !== 'city') return 0;
     const player = state.players[playerId];
     const own = state.ownership[tileIndex];
+    // 오리지널 부루마불 규칙:
+    // - 첫 바퀴(laps === 0)에는 빈 땅 도착 시 대지+별장+빌딩(2)까지 가능
+    // - 1바퀴 완주(laps >= 1)하거나 내 땅에 다시 도착하면 호텔(3)까지 건설 가능!
     if (own.ownerId === null) {
-      // 첫 바퀴에는 빌딩(2)까지, 1바퀴 돌면 호텔(3)까지 한 번에 건설 가능
       return player.laps >= 1 ? 3 : 2;
     }
     if (own.ownerId === playerId) {
-      // 내 도시에 다시 도착 시: 호텔이면 랜드마크(4), 아니면 호텔(3)까지 (1바퀴 이상이고 이미 별장/빌딩 있으면 호텔→랜드마크는 호텔 보유 시!)
-      if (own.level >= 3) return 4;
       return 3;
     }
     return 0;
@@ -174,42 +152,12 @@
   function getTileToll(state, tileIndex) {
     const tile = Data.BOARD_TILES[tileIndex];
     const own = state.ownership[tileIndex];
-    if (!own || own.ownerId === null) {
-      return { base: 0, colorMonopoly: false, festivalMult: 1, total: 0 };
+    if (!own || own.ownerId === null) return 0;
+    if (tile.type === 'special_asset') return tile.toll;
+    if (tile.type === 'city') {
+      return tile.tolls[Math.min(3, Math.max(0, own.level))];
     }
-    let base = 0;
-    let colorMonopoly = false;
-    if (tile.type === 'tourist') {
-      base = tile.toll;
-    } else if (tile.type === 'city') {
-      base = tile.tolls[Math.min(4, Math.max(0, own.level))];
-      colorMonopoly = hasColorMonopoly(state, own.ownerId, tile.group);
-    }
-    const festivalMult = own.festival || 1;
-    const total = base * (colorMonopoly ? 2 : 1) * festivalMult;
-    return { base, colorMonopoly, festivalMult, total };
-  }
-
-  function getTakeoverCost(state, tileIndex) {
-    const tile = Data.BOARD_TILES[tileIndex];
-    const own = state.ownership[tileIndex];
-    if (!tile || tile.type !== 'city') return null;
-    if (!own || own.ownerId === null) return null;
-    if (own.level >= 4) return null; // 랜드마크는 인수 불가!
-    const invested = getTileInvestedValue(state, tileIndex);
-    return Math.round(invested * 1.5);
-  }
-
-  function getPlayerNetWorth(state, playerId) {
-    const player = state.players[playerId];
-    if (!player || player.bankrupt) return 0;
-    let assets = player.cash;
-    for (let i = 0; i < Data.BOARD_TILES.length; i++) {
-      if (state.ownership[i].ownerId === playerId) {
-        assets += getTileInvestedValue(state, i);
-      }
-    }
-    return assets;
+    return 0;
   }
 
   function getPlayerOwnedTiles(state, playerId) {
@@ -218,6 +166,18 @@
       if (state.ownership[i].ownerId === playerId) list.push(i);
     }
     return list;
+  }
+
+  function getPlayerNetWorth(state, playerId) {
+    const player = state.players[playerId];
+    if (!player || player.bankrupt) return 0;
+    let total = player.cash;
+    for (let i = 0; i < Data.BOARD_TILES.length; i++) {
+      if (state.ownership[i].ownerId === playerId) {
+        total += getTileInvestedValue(state, i);
+      }
+    }
+    return total;
   }
 
   function getPlayerRankings(state) {
@@ -231,8 +191,7 @@
         cash: p.cash,
         netWorth: getPlayerNetWorth(state, p.id),
         tileCount: getPlayerOwnedTiles(state, p.id).length,
-        colorMonopolies: getColorMonopolyGroups(state, p.id).length,
-        tourists: getTouristCount(state, p.id)
+        hotels: getPlayerOwnedTiles(state, p.id).filter((idx) => state.ownership[idx].level === 3).length
       }))
       .sort((a, b) => {
         if (a.bankrupt !== b.bankrupt) return a.bankrupt ? 1 : -1;
@@ -240,38 +199,17 @@
       });
   }
 
-  function checkSpecialVictory(state, playerId) {
-    const player = state.players[playerId];
-    if (!player || player.bankrupt) return null;
-
-    const lines = getLineMonopolies(state, playerId);
-    if (lines.length > 0) {
-      return {
-        playerId,
-        reason: 'line_monopoly',
-        reasonText: `라인 독점 승리! (${lines[0] + 1}구역 전체 정복)`
-      };
+  function getBanknoteBreakdown(cash) {
+    let rem = Math.max(0, Math.floor(cash));
+    const result = [];
+    for (const note of Data.BANKNOTES) {
+      const count = Math.floor(rem / note.value);
+      if (count > 0) {
+        result.push({ ...note, count });
+        rem -= count * note.value;
+      }
     }
-
-    const colorGroups = getColorMonopolyGroups(state, playerId);
-    if (colorGroups.length >= Data.TRIPLE_COLOR_WIN_COUNT) {
-      return {
-        playerId,
-        reason: 'triple_monopoly',
-        reasonText: `트리플 컬러 독점 승리! (${colorGroups.length}개 구역 독점)`
-      };
-    }
-
-    const tourists = getTouristCount(state, playerId);
-    if (tourists >= Data.TOURIST_WIN_COUNT) {
-      return {
-        playerId,
-        reason: 'tourist_monopoly',
-        reasonText: `관광지 독점 승리! (특수·관광지 ${tourists}곳 소유)`
-      };
-    }
-
-    return null;
+    return result;
   }
 
   function checkSurvivorVictory(state) {
@@ -280,7 +218,7 @@
       return {
         playerId: alive[0].id,
         reason: 'last_standing',
-        reasonText: '최후의 승자! 모든 상대를 파산시켰어요!'
+        reasonText: '세계여행 최후의 승자!'
       };
     }
     return null;
@@ -288,49 +226,25 @@
 
   function addLog(state, text, tone = 'info') {
     state.logs.unshift({ text, tone });
-    if (state.logs.length > 30) state.logs.length = 30;
+    if (state.logs.length > 35) state.logs.length = 35;
   }
 
   function rollDice(state, opts = {}, rng = Math.random) {
     const player = state.players[state.turnIndex];
-    const oddEven = opts.oddEvenChoice || null; // 'odd' | 'even' | null
-    const gaugeZone = opts.gaugeZone || null;   // 'low' | 'mid' | 'high' | null
-
-    if (oddEven && player.oddEvenItems > 0) {
-      player.oddEvenItems -= 1;
-    }
-
     let d1, d2;
     if (Array.isArray(opts.forcedDice) && opts.forcedDice.length === 2) {
       [d1, d2] = opts.forcedDice;
     } else {
-      // 파워 게이지 구간에 살짝 가중치를 부여해 손맛 제공 (공정성 유지)
-      const candidates = [];
-      for (let a = 1; a <= 6; a++) {
-        for (let b = 1; b <= 6; b++) {
-          const sum = a + b;
-          if (oddEven === 'odd' && sum % 2 === 0) continue;
-          if (oddEven === 'even' && sum % 2 === 1) continue;
-          let weight = 1;
-          if (gaugeZone === 'low' && sum <= 6) weight = 3;
-          else if (gaugeZone === 'mid' && sum >= 6 && sum <= 9) weight = 3;
-          else if (gaugeZone === 'high' && sum >= 8) weight = 3;
-          for (let w = 0; w < weight; w++) candidates.push([a, b]);
-        }
-      }
-      const pick = candidates[Math.floor(rng() * candidates.length)];
-      d1 = pick[0];
-      d2 = pick[1];
+      d1 = 1 + Math.floor(rng() * 6);
+      d2 = 1 + Math.floor(rng() * 6);
     }
-
     const sum = d1 + d2;
     const isDouble = d1 === d2;
     state.lastDice = [d1, d2];
     state.lastWasDouble = isDouble;
     player.stats.rolls += 1;
     if (isDouble) player.stats.doubles += 1;
-
-    return { d1, d2, sum, isDouble, usedOddEven: oddEven };
+    return { d1, d2, sum, isDouble };
   }
 
   function computeMovePath(fromPos, steps) {
@@ -350,7 +264,7 @@
 
   function computeTeleportPath(fromPos, targetPos, allowSalary) {
     const steps = (targetPos - fromPos + 40) % 40;
-    const passedStart = allowSalary && (steps > 0 && (fromPos + steps >= 40));
+    const passedStart = allowSalary && (steps > 0 && fromPos + steps >= 40);
     return { destination: targetPos, passedStart };
   }
 
@@ -368,16 +282,14 @@
     const own = state.ownership[tileIndex];
     if (!player || player.bankrupt) return { ok: false, error: 'invalid_player' };
 
-    if (tile.type === 'tourist') {
+    if (tile.type === 'special_asset') {
       if (own.ownerId !== null) return { ok: false, error: 'already_owned' };
       if (player.cash < tile.price) return { ok: false, error: 'insufficient_cash' };
       player.cash -= tile.price;
       own.ownerId = playerId;
       own.level = 0;
-      addLog(state, `${player.emoji} ${player.name}님이 ${tile.name}을(를) ${tile.price}만 원에 구입!`, 'buy');
-      const win = checkSpecialVictory(state, playerId);
-      if (win) { state.winner = win; state.phase = 'gameover'; }
-      return { ok: true, cost: tile.price, win };
+      addLog(state, `${player.emoji} ${player.name}님, ${tile.name} 씨앗증서 구입 (-${tile.price}만)`, 'buy');
+      return { ok: true, cost: tile.price, level: 0 };
     }
 
     if (tile.type !== 'city') return { ok: false, error: 'not_buyable' };
@@ -390,60 +302,28 @@
     if (player.cash < cost) return { ok: false, error: 'insufficient_cash' };
 
     player.cash -= cost;
-    const wasLandmark = own.level === 4;
+    const wasHotel = own.level === 3;
     own.ownerId = playerId;
     own.level = level;
-    if (level === 4 && !wasLandmark) player.stats.landmarks += 1;
+    if (level === 3 && !wasHotel) player.stats.hotels += 1;
 
-    const levelNames = ['대지 구입', '별장 건설', '빌딩 건설', '호텔 건설', `랜드마크(${tile.landmarkName}) 완성!`];
-    addLog(state, `${player.emoji} ${player.name}님, ${tile.name} ${levelNames[level]} (-${cost}만)`, level === 4 ? 'landmark' : 'buy');
-
-    const win = checkSpecialVictory(state, playerId);
-    if (win) { state.winner = win; state.phase = 'gameover'; }
-    return { ok: true, cost, level, win };
+    const labels = ['대지 구입', '별장 건설', '빌딩 건설', '호텔 건설!'];
+    addLog(state, `${player.emoji} ${player.name}님, ${tile.name} ${labels[level]} (-${cost}만)`, level === 3 ? 'hotel' : 'buy');
+    return { ok: true, cost, level };
   }
 
-  function takeoverTile(state, playerId, tileIndex, alsoBuildLandmark = false) {
+  function sellBuildingsOnly(state, playerId, tileIndex) {
+    const own = state.ownership[tileIndex];
     const tile = Data.BOARD_TILES[tileIndex];
     const player = state.players[playerId];
-    const own = state.ownership[tileIndex];
-    const cost = getTakeoverCost(state, tileIndex);
-    if (cost === null || own.ownerId === playerId) return { ok: false, error: 'cannot_takeover' };
-
-    const landmarkExtra = alsoBuildLandmark ? tile.build.landmark : 0;
-    const totalCost = cost + landmarkExtra;
-    if (player.cash < totalCost) return { ok: false, error: 'insufficient_cash' };
-
-    const prevOwner = state.players[own.ownerId];
-    player.cash -= totalCost;
-    if (prevOwner && !prevOwner.bankrupt) prevOwner.cash += cost;
-
-    own.ownerId = playerId;
-    if (alsoBuildLandmark) {
-      own.level = 4;
-      player.stats.landmarks += 1;
+    if (!own || own.ownerId !== playerId || tile.type !== 'city' || own.level <= 0) {
+      return { ok: false, error: 'no_buildings' };
     }
-    player.stats.takeovers += 1;
-
-    addLog(
-      state,
-      `${player.emoji} ${player.name}님이 ${prevOwner.name}님의 ${tile.name}을(를) 인수!${alsoBuildLandmark ? ` + 🏛️${tile.landmarkName}!` : ''}`,
-      'takeover'
-    );
-
-    const win = checkSpecialVictory(state, playerId);
-    if (win) { state.winner = win; state.phase = 'gameover'; }
-    return { ok: true, cost: totalCost, win };
-  }
-
-  function hostFestival(state, playerId, tileIndex) {
-    const own = state.ownership[tileIndex];
-    const tile = Data.BOARD_TILES[tileIndex];
-    const player = state.players[playerId];
-    if (!own || own.ownerId !== playerId) return { ok: false, error: 'not_owner' };
-    own.festival = Math.min(5, (own.festival || 1) + 1);
-    addLog(state, `🎪 ${player.name}님이 ${tile.name}에서 세계 축제 개최! (통행료 ×${own.festival})`, 'festival');
-    return { ok: true, festival: own.festival };
+    const refund = getBuildingsOnlySellValue(state, tileIndex);
+    player.cash += refund;
+    own.level = 0;
+    addLog(state, `🏦 ${player.name}님, ${tile.name} 건물을 은행에 반액 매각 (+${refund}만)`, 'warn');
+    return { ok: true, refund };
   }
 
   function sellTile(state, playerId, tileIndex) {
@@ -455,9 +335,44 @@
     player.cash += refund;
     own.ownerId = null;
     own.level = 0;
-    own.festival = 1;
-    addLog(state, `🏷️ ${player.name}님이 ${tile.name}을(를) ${refund}만 원에 매각했어요.`, 'warn');
+    addLog(state, `🏦 ${player.name}님, ${tile.name} 증서를 은행에 반액 매각 (+${refund}만)`, 'warn');
     return { ok: true, refund };
+  }
+
+  // 오리지널 황금열쇠 '반액 대매출': 보유한 가장 비싼 재산 1곳을 은행에 반값 매각
+  function executeHalfSale(state, playerId) {
+    const owned = getPlayerOwnedTiles(state, playerId);
+    if (!owned.length) return { sold: false };
+    owned.sort((a, b) => getTileInvestedValue(state, b) - getTileInvestedValue(state, a));
+    const targetIdx = owned[0];
+    const tile = Data.BOARD_TILES[targetIdx];
+    const res = sellTile(state, playerId, targetIdx);
+    return { sold: true, tileIndex: targetIdx, tileName: tile.name, refund: res.refund };
+  }
+
+  function calculateBuildingTax(state, playerId, { villaFee, buildingFee, hotelFee }) {
+    let total = 0;
+    let villas = 0;
+    let buildings = 0;
+    let hotels = 0;
+    state.ownership.forEach((own, idx) => {
+      if (own.ownerId !== playerId || Data.BOARD_TILES[idx].type !== 'city') return;
+      if (own.level === 1) { villas += 1; total += villaFee; }
+      else if (own.level === 2) { buildings += 1; total += buildingFee; }
+      else if (own.level >= 3) { hotels += 1; total += hotelFee; }
+    });
+    return { total, villas, buildings, hotels };
+  }
+
+  function getMaxRecoverableCash(state, playerId) {
+    const player = state.players[playerId];
+    let total = player.cash;
+    for (let i = 0; i < Data.BOARD_TILES.length; i++) {
+      if (state.ownership[i].ownerId === playerId) {
+        total += getTileSellValue(state, i);
+      }
+    }
+    return total;
   }
 
   function declareBankruptcy(state, playerId, creditorId = null) {
@@ -472,24 +387,13 @@
     player.spaceReady = false;
     for (let i = 0; i < state.ownership.length; i++) {
       if (state.ownership[i].ownerId === playerId) {
-        state.ownership[i] = { ownerId: null, level: 0, festival: 1 };
+        state.ownership[i] = { ownerId: null, level: 0 };
       }
     }
     addLog(state, `💥 ${player.emoji} ${player.name}님이 파산했습니다!`, 'danger');
     const win = checkSurvivorVictory(state);
     if (win) { state.winner = win; state.phase = 'gameover'; }
     return { ok: true, win };
-  }
-
-  function getMaxRecoverableCash(state, playerId) {
-    const player = state.players[playerId];
-    let total = player.cash;
-    for (let i = 0; i < Data.BOARD_TILES.length; i++) {
-      if (state.ownership[i].ownerId === playerId) {
-        total += getTileSellValue(state, i);
-      }
-    }
-    return total;
   }
 
   function advanceTurn(state) {
@@ -515,7 +419,7 @@
 
     if (wrapped) {
       state.round += 1;
-      if (state.mode === 'speed20' && state.round > state.maxTurns) {
+      if (state.mode === 'turns25' && state.round > state.maxTurns) {
         const rankings = getPlayerRankings(state);
         const top = rankings[0];
         state.winner = {
@@ -534,14 +438,14 @@
     return { gameover: false, nextPlayerId: next, round: state.round };
   }
 
-  // --- AI 의사결정 로직 ---
+  // --- AI 의사결정 ---
   function chooseAiBuildLevel(state, playerId, tileIndex) {
     const player = state.players[playerId];
     const tile = Data.BOARD_TILES[tileIndex];
     const isEasy = player.type === 'ai_easy';
 
-    if (tile.type === 'tourist') {
-      const reserve = isEasy ? 60 : 30;
+    if (tile.type === 'special_asset') {
+      const reserve = isEasy ? 60 : 25;
       return player.cash - tile.price >= reserve ? 0 : null;
     }
     if (tile.type !== 'city') return null;
@@ -551,75 +455,35 @@
     const minLevel = own.ownerId === null ? 0 : own.level + 1;
     if (minLevel > maxLevel) return null;
 
-    // 독점 직전이면 적극적으로 투자!
-    const groupIndices = Data.GROUP_TILES[tile.group] || [];
-    const ownedInGroup = groupIndices.filter((i) => state.ownership[i].ownerId === playerId).length;
-    const isCompletingGroup = own.ownerId === null && ownedInGroup === groupIndices.length - 1;
-    const safetyReserve = isCompletingGroup ? 15 : (isEasy ? 65 : 35);
-
+    const reserve = isEasy ? 65 : 30;
     for (let lvl = maxLevel; lvl >= minLevel; lvl--) {
       const cost = getBuildCost(state, tileIndex, lvl);
-      if (player.cash - cost >= safetyReserve) return lvl;
+      if (player.cash - cost >= reserve) return lvl;
     }
-    // 그래도 땅만이라도 살 수 있으면 구입
     const minCost = getBuildCost(state, tileIndex, minLevel);
     if (own.ownerId === null && player.cash >= minCost + 10) return minLevel;
     return null;
   }
 
-  function chooseAiTakeover(state, playerId, tileIndex) {
-    const player = state.players[playerId];
-    const tile = Data.BOARD_TILES[tileIndex];
-    const cost = getTakeoverCost(state, tileIndex);
-    if (cost === null) return { takeover: false, buildLandmark: false };
-    const isEasy = player.type === 'ai_easy';
-    if (isEasy && player.cash < cost + 80) return { takeover: false, buildLandmark: false };
-
-    const lmCost = cost + tile.build.landmark;
-    if (player.cash >= lmCost + (isEasy ? 70 : 35)) {
-      return { takeover: true, buildLandmark: true };
-    }
-    if (player.cash >= cost + (isEasy ? 60 : 35)) {
-      return { takeover: true, buildLandmark: false };
-    }
-    return { takeover: false, buildLandmark: false };
-  }
-
   function chooseAiSpaceTarget(state, playerId) {
     const player = state.players[playerId];
-    // 1순위: 사면 즉시 승리하는 칸!
-    for (let i = 0; i < Data.BOARD_TILES.length; i++) {
-      const t = Data.BOARD_TILES[i];
-      if (t.type !== 'city' && t.type !== 'tourist') continue;
-      if (state.ownership[i].ownerId !== null) continue;
-      if (player.cash < t.price) continue;
-      // 임시 시뮬레이션
-      state.ownership[i].ownerId = playerId;
-      const win = checkSpecialVictory(state, playerId);
-      state.ownership[i].ownerId = null;
-      if (win) return i;
-    }
-    // 2순위: 사회복지기금이 30만 이상 쌓여 있으면 받으러 가기!
+    // 1. 사회복지기금 잭팟이 30만 이상이면 수령처로!
     if (state.welfareFund >= 30) return 20;
-    // 3순위: 내 호텔 도시 중 랜드마크 지을 수 있는 칸
-    for (let i = 39; i >= 1; i--) {
+    // 2. 서울이 비어 있고 살 수 있으면 서울로!
+    if (state.ownership[39].ownerId === null && player.cash >= 115) return 39;
+    // 3. 호텔 지을 수 있는 비싼 내 땅
+    for (let i = 37; i >= 11; i--) {
       const t = Data.BOARD_TILES[i];
-      if (t.type === 'city' && state.ownership[i].ownerId === playerId && state.ownership[i].level === 3) {
-        if (player.cash >= t.build.landmark + 20) return i;
+      if (t.type === 'city' && state.ownership[i].ownerId === playerId && state.ownership[i].level < 3) {
+        if (player.cash >= getBuildCost(state, i, 3) + 25) return i;
       }
     }
-    // 4순위: 비싸고 살 수 있는 빈 도시/관광지 (서울·부산·뉴욕 등)
+    // 4. 살 수 있는 비싼 빈 도시/특수지
     const buyable = Data.BOARD_TILES
-      .filter((t) => (t.type === 'city' || t.type === 'tourist') && state.ownership[t.index].ownerId === null && player.cash >= t.price + 20)
+      .filter((t) => (t.type === 'city' || t.type === 'special_asset') && state.ownership[t.index].ownerId === null && player.cash >= t.price + 20)
       .sort((a, b) => b.price - a.price);
     if (buyable.length > 0) return buyable[0].index;
     return 0; // 출발지 월급!
-  }
-
-  function chooseAiFestivalTarget(state, playerId) {
-    const owned = getPlayerOwnedTiles(state, playerId);
-    if (!owned.length) return null;
-    return owned.sort((a, b) => getTileToll(state, b).total - getTileToll(state, a).total)[0];
   }
 
   function chooseAiTilesToSell(state, playerId, neededCash) {
@@ -627,14 +491,9 @@
       .map((idx) => ({
         idx,
         sellVal: getTileSellValue(state, idx),
-        toll: getTileToll(state, idx).total,
-        isLandmark: state.ownership[idx].level === 4
+        toll: getTileToll(state, idx)
       }))
-      // 통행료 낮고 랜드마크 아닌 것부터 매각
-      .sort((a, b) => {
-        if (a.isLandmark !== b.isLandmark) return a.isLandmark ? 1 : -1;
-        return a.toll - b.toll;
-      });
+      .sort((a, b) => a.toll - b.toll);
     const toSell = [];
     let raised = 0;
     for (const item of owned) {
@@ -649,20 +508,16 @@
     createGame,
     isPlayerAI,
     getActivePlayers,
-    getColorMonopolyGroups,
-    hasColorMonopoly,
-    getLineMonopolies,
-    getTouristCount,
     getTileInvestedValue,
     getTileSellValue,
+    getBuildingsOnlySellValue,
     getBuildCost,
     getMaxBuildableLevel,
     getTileToll,
-    getTakeoverCost,
-    getPlayerNetWorth,
     getPlayerOwnedTiles,
+    getPlayerNetWorth,
     getPlayerRankings,
-    checkSpecialVictory,
+    getBanknoteBreakdown,
     checkSurvivorVictory,
     addLog,
     rollDice,
@@ -670,16 +525,15 @@
     computeTeleportPath,
     drawGoldenKey,
     buyOrBuild,
-    takeoverTile,
-    hostFestival,
+    sellBuildingsOnly,
     sellTile,
-    declareBankruptcy,
+    executeHalfSale,
+    calculateBuildingTax,
     getMaxRecoverableCash,
+    declareBankruptcy,
     advanceTurn,
     chooseAiBuildLevel,
-    chooseAiTakeover,
     chooseAiSpaceTarget,
-    chooseAiFestivalTarget,
     chooseAiTilesToSell
   };
 

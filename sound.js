@@ -74,6 +74,7 @@
           playTone(523, 0.1, { type: 'triangle', gain: 0.15, delay: 0.07 });
           playTone(659, 0.18, { type: 'triangle', gain: 0.16, delay: 0.14 });
           break;
+        case 'hotel':
         case 'landmark':
           [523, 659, 784, 1047].forEach((f, i) => {
             playTone(f, 0.22, { type: 'triangle', gain: 0.16, delay: i * 0.08 });
