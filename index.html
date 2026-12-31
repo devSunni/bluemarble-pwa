@@ -33,7 +33,7 @@
           <span class="title-icon">🎲</span>
           <span>오리지널 부루마불</span>
         </h1>
-        <p class="lobby-sub">씨앗증서 · 별장·빌딩·호텔 · 황금열쇠 · 우주여행까지 정통 규칙 그대로!</p>
+        <p class="lobby-sub">씨앗증서 · 별장·빌딩·호텔 · 정통 황금열쇠 · 우주여행까지 원작 그대로!</p>
       </header>
 
       <!-- Resume Saved Game Banner -->
@@ -93,7 +93,6 @@
         <span id="mobile-round-pill" class="round-pill">1턴</span>
       </div>
       <div class="topbar-tools">
-        <button class="icon-btn" data-action="open-wallet" title="내 증서·지폐함" type="button">📜</button>
         <button class="icon-btn" data-action="toggle-sfx" title="효과음 켜기/끄기" type="button">🔊</button>
         <button class="icon-btn" data-action="toggle-tts" title="한국어 음성 안내" type="button">🗣️</button>
         <button class="icon-btn" data-action="toggle-speed" title="진행 속도" type="button">1x</button>
@@ -113,28 +112,41 @@
           <div id="board-grid" class="board-grid">
             <!-- Center Arena (occupies rows 2..10, cols 2..10) -->
             <div class="board-center">
-              <!-- Classic World Map & Compass SVG Watermark -->
+              <!-- Classic Atlas & Compass SVG Watermark -->
               <svg class="center-watermark" viewBox="0 0 400 400" aria-hidden="true">
                 <defs>
                   <radialGradient id="classicGlobe" cx="50%" cy="45%" r="50%">
-                    <stop offset="0%" stop-color="#ecfdf5" stop-opacity="0.95" />
-                    <stop offset="100%" stop-color="#a7f3d0" stop-opacity="0.38" />
+                    <stop offset="0%" stop-color="#f0fdfa" stop-opacity="0.96" />
+                    <stop offset="100%" stop-color="#99f6e4" stop-opacity="0.42" />
                   </radialGradient>
                 </defs>
-                <circle cx="200" cy="200" r="168" fill="url(#classicGlobe)" stroke="#34d399" stroke-width="2" stroke-dasharray="6 5" />
-                <ellipse cx="200" cy="200" rx="168" ry="62" fill="none" stroke="#6ee7b7" stroke-width="1.3" opacity="0.65" />
-                <ellipse cx="200" cy="200" rx="84" ry="168" fill="none" stroke="#6ee7b7" stroke-width="1.3" opacity="0.65" />
-                <line x1="32" y1="200" x2="368" y2="200" stroke="#6ee7b7" stroke-width="1.3" opacity="0.55" />
-                <line x1="200" y1="32" x2="200" y2="368" stroke="#6ee7b7" stroke-width="1.3" opacity="0.55" />
+                <circle cx="200" cy="200" r="168" fill="url(#classicGlobe)" stroke="#2dd4bf" stroke-width="2" stroke-dasharray="6 5" />
+                <ellipse cx="200" cy="200" rx="168" ry="62" fill="none" stroke="#5eead4" stroke-width="1.2" opacity="0.6" />
+                <ellipse cx="200" cy="200" rx="84" ry="168" fill="none" stroke="#5eead4" stroke-width="1.2" opacity="0.6" />
+                <line x1="32" y1="200" x2="368" y2="200" stroke="#5eead4" stroke-width="1.2" opacity="0.5" />
+                <line x1="200" y1="32" x2="200" y2="368" stroke="#5eead4" stroke-width="1.2" opacity="0.5" />
+                <!-- Stylized continents -->
                 <path d="M95,145 Q130,115 168,132 Q188,150 175,180 Q150,192 122,186 Q90,175 95,145 Z" fill="#86efac" opacity="0.55" />
                 <path d="M210,120 Q268,105 305,138 Q322,175 288,195 Q250,202 224,180 Q198,155 210,120 Z" fill="#86efac" opacity="0.55" />
                 <path d="M135,215 Q162,212 175,248 Q168,288 145,295 Q125,270 135,215 Z" fill="#86efac" opacity="0.5" />
                 <path d="M245,228 Q288,225 302,258 Q290,285 256,282 Q238,262 245,228 Z" fill="#86efac" opacity="0.5" />
+                <!-- Dashed world travel flight arcs -->
+                <path d="M125,152 Q200,90 278,145" fill="none" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.35" />
+                <path d="M150,260 Q210,220 272,252" fill="none" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.35" />
+                <circle cx="125" cy="152" r="3" fill="#0f766e" opacity="0.4" />
+                <circle cx="278" cy="145" r="3" fill="#0f766e" opacity="0.4" />
+                <circle cx="150" cy="260" r="3" fill="#0f766e" opacity="0.4" />
+                <circle cx="272" cy="252" r="3" fill="#0f766e" opacity="0.4" />
+                <!-- Minimal 4-point compass star -->
+                <g transform="translate(86, 314)" opacity="0.45">
+                  <polygon points="0,-16 4,-4 16,0 4,4 0,16 -4,4 -16,0 -4,-4" fill="#0f766e" />
+                  <circle cx="0" cy="0" r="3" fill="#fef3c7" />
+                </g>
               </svg>
 
-              <!-- Center Top Row: Classic Welfare Box + Title Emblem + Golden Key Stack -->
+              <!-- Center Top Row: Classic Welfare Box + Title Emblem + Stacked Golden Key -->
               <div class="center-top-row">
-                <div class="center-widget welfare-widget" title="사회복지기금 수령처(20번 칸)에 도착하면 적립액을 모두 받아요!">
+                <div id="welfare-widget" class="center-widget welfare-widget" title="사회복지기금 수령처(20번 칸)에 도착하면 적립액을 모두 받아요!">
                   <span class="widget-icon">🎁</span>
                   <div class="widget-text">
                     <span class="widget-label">사회복지기금</span>
@@ -144,14 +156,10 @@
 
                 <div class="center-logo-pill">
                   <span class="center-brand">부루마불</span>
-                  <span class="center-win-hint">
-                    <span class="legend-chip"><i class="b-block b-villa"></i>별장</span>
-                    <span class="legend-chip"><i class="b-block b-building"></i>빌딩</span>
-                    <span class="legend-chip"><i class="b-block b-hotel"></i>호텔</span>
-                  </span>
+                  <span id="legend-blocks" class="center-win-hint"></span>
                 </div>
 
-                <div class="center-widget key-widget" title="정통 황금열쇠 카드 놓는 자리">
+                <div id="key-widget" class="center-widget key-widget" title="정통 황금열쇠 카드 놓는 자리">
                   <span class="widget-icon">🔑</span>
                   <div class="widget-text">
                     <span class="widget-label">황금열쇠</span>
@@ -160,14 +168,15 @@
                 </div>
               </div>
 
-              <!-- Center Main Stage: Turn Banner + 3D Dice Tray + Splash -->
+              <!-- Center Main Stage: Turn Banner + Clickable 3D Dice Tray + Splash -->
               <div class="center-stage">
                 <div id="turn-banner" class="turn-banner">
                   <span id="turn-banner-emoji" class="turn-emoji">🦁</span>
                   <span id="turn-banner-text" class="turn-text">레오의 차례!</span>
+                  <span id="turn-double-badge" class="turn-double-badge hidden">🔥 더블×1</span>
                 </div>
 
-                <div class="dice-arena" id="dice-arena">
+                <div class="dice-arena" id="dice-arena" role="button" tabindex="0" aria-label="주사위 굴리기">
                   <div class="die-3d" id="die-1" data-value="1"></div>
                   <div class="die-3d" id="die-2" data-value="1"></div>
                 </div>
@@ -183,14 +192,17 @@
 
               <!-- Center Bottom Prompt Bar -->
               <div id="center-bottom-bar" class="center-bottom-bar">
-                <span id="center-tip-text">💡 보드 칸을 누르면 씨앗증서와 통행료를 볼 수 있어요!</span>
+                <span id="center-tip-text">💡 주사위를 직접 탭하거나 버튼을 눌러 굴려보세요!</span>
               </div>
             </div>
 
-            <!-- 40 Tiles will be dynamically injected here -->
+            <!-- 40 Tiles dynamically injected here -->
 
             <!-- Floating Player Tokens Layer -->
             <div id="tokens-layer" class="tokens-layer" aria-hidden="true"></div>
+
+            <!-- Floating Cash Delta FX Layer -->
+            <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
           </div>
         </div>
       </section>
@@ -200,7 +212,8 @@
         <!-- Desktop/Tablet Top Utility Bar -->
         <div class="side-header">
           <div class="side-title-group">
-            <span class="side-logo">🌍 부루마불</span>
+            <span class="side-globe-mini">🌍</span>
+            <span class="side-logo">부루마불</span>
             <span id="desktop-round-pill" class="round-pill">1턴</span>
           </div>
           <div class="topbar-tools">
@@ -226,9 +239,10 @@
             </span>
           </button>
 
-          <button id="btn-open-wallet" class="btn-wallet" data-action="open-wallet" type="button">
-            <span>📜</span>
-            <span id="wallet-btn-label">내 씨앗증서 · 지폐 보기</span>
+          <button id="btn-open-wallet" class="btn-wallet" data-action="open-wallet" type="button" title="내 씨앗증서·지폐 보기">
+            <span class="wallet-icon">📜</span>
+            <span id="wallet-btn-label" class="wallet-label-full">내 씨앗증서 · 지폐 보기</span>
+            <span id="wallet-mobile-count" class="wallet-count-badge">0</span>
           </button>
         </div>
 
@@ -243,7 +257,7 @@
 
   <!-- ================= UNIFIED MODAL OVERLAY ================= -->
   <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div id="modal-card" class="modal-card">
+    <div id="modal-card" class="modal-card" tabindex="-1">
       <div id="modal-header" class="modal-header">
         <div class="modal-header-left">
           <span id="modal-icon" class="modal-icon">📜</span>

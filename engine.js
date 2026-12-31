@@ -45,8 +45,9 @@
         bankrupt: false,
         islandTurns: 0,
         spaceReady: false,
+        spaceFeePaid: false,
         escapeCards: 0,
-        passCards: 0, // 정통 우대권!
+        passCards: 0,
         doubleStreak: 0,
         stats: {
           rolls: 0,
@@ -57,14 +58,13 @@
       };
     });
 
-    // 40칸 소유 현황 (오리지널: ownerId, level: 0=대지, 1=별장, 2=빌딩, 3=호텔)
     const ownership = Data.BOARD_TILES.map(() => ({
       ownerId: null,
       level: 0
     }));
 
     return {
-      version: 2,
+      version: 3,
       mode,
       maxTurns,
       round: 1,
@@ -92,7 +92,7 @@
   function getTileInvestedValue(state, tileIndex) {
     const tile = Data.BOARD_TILES[tileIndex];
     const own = state.ownership[tileIndex];
-    if (!own || own.ownerId === null) return 0;
+    if (!tile || !own || own.ownerId === null) return 0;
     if (tile.type === 'special_asset') return tile.price;
     if (tile.type !== 'city') return 0;
     let total = tile.price;
@@ -103,24 +103,24 @@
   }
 
   function getTileSellValue(state, tileIndex) {
-    // 오리지널 부루마불 반액(50%) 매각 규칙
-    return Math.max(1, Math.floor(getTileInvestedValue(state, tileIndex) * Data.SELL_RATE));
+    const invested = getTileInvestedValue(state, tileIndex);
+    if (invested <= 0) return 0;
+    return Math.max(1, Math.floor(invested * Data.SELL_RATE));
   }
 
   function getBuildingsOnlySellValue(state, tileIndex) {
     const tile = Data.BOARD_TILES[tileIndex];
     const own = state.ownership[tileIndex];
     if (!tile || tile.type !== 'city' || !own || own.ownerId === null || own.level <= 0) return 0;
-    let bVal = 0;
-    if (own.level >= 1) bVal += tile.build.villa;
-    if (own.level >= 2) bVal += tile.build.building;
-    if (own.level >= 3) bVal += tile.build.hotel;
-    return Math.max(1, Math.floor(bVal * Data.SELL_RATE));
+    // Exact split invariant: selling buildings first + selling remaining land later === fullSellValue
+    const fullVal = getTileSellValue(state, tileIndex);
+    const landOnlyVal = Math.max(1, Math.floor(tile.price * Data.SELL_RATE));
+    return Math.max(1, fullVal - landOnlyVal);
   }
 
   function getBuildCost(state, tileIndex, targetLevel) {
     const tile = Data.BOARD_TILES[tileIndex];
-    if (tile.type !== 'city') return 0;
+    if (!tile || tile.type !== 'city') return 0;
     const own = state.ownership[tileIndex];
     const currentLevel = own.ownerId === null ? -1 : own.level;
     if (targetLevel <= currentLevel) return 0;
@@ -134,12 +134,9 @@
 
   function getMaxBuildableLevel(state, playerId, tileIndex) {
     const tile = Data.BOARD_TILES[tileIndex];
-    if (tile.type !== 'city') return 0;
+    if (!tile || tile.type !== 'city') return 0;
     const player = state.players[playerId];
     const own = state.ownership[tileIndex];
-    // 오리지널 부루마불 규칙:
-    // - 첫 바퀴(laps === 0)에는 빈 땅 도착 시 대지+별장+빌딩(2)까지 가능
-    // - 1바퀴 완주(laps >= 1)하거나 내 땅에 다시 도착하면 호텔(3)까지 건설 가능!
     if (own.ownerId === null) {
       return player.laps >= 1 ? 3 : 2;
     }
@@ -152,7 +149,7 @@
   function getTileToll(state, tileIndex) {
     const tile = Data.BOARD_TILES[tileIndex];
     const own = state.ownership[tileIndex];
-    if (!own || own.ownerId === null) return 0;
+    if (!tile || !own || own.ownerId === null) return 0;
     if (tile.type === 'special_asset') return tile.toll;
     if (tile.type === 'city') {
       return tile.tolls[Math.min(3, Math.max(0, own.level))];
@@ -168,16 +165,20 @@
     return list;
   }
 
+  function getPlayerPropertyValue(state, playerId) {
+    let prop = 0;
+    for (let i = 0; i < Data.BOARD_TILES.length; i++) {
+      if (state.ownership[i].ownerId === playerId) {
+        prop += getTileInvestedValue(state, i);
+      }
+    }
+    return prop;
+  }
+
   function getPlayerNetWorth(state, playerId) {
     const player = state.players[playerId];
     if (!player || player.bankrupt) return 0;
-    let total = player.cash;
-    for (let i = 0; i < Data.BOARD_TILES.length; i++) {
-      if (state.ownership[i].ownerId === playerId) {
-        total += getTileInvestedValue(state, i);
-      }
-    }
-    return total;
+    return player.cash + getPlayerPropertyValue(state, playerId);
   }
 
   function getPlayerRankings(state) {
@@ -195,7 +196,9 @@
       }))
       .sort((a, b) => {
         if (a.bankrupt !== b.bankrupt) return a.bankrupt ? 1 : -1;
-        return b.netWorth - a.netWorth;
+        if (b.netWorth !== a.netWorth) return b.netWorth - a.netWorth;
+        if (b.cash !== a.cash) return b.cash - a.cash;
+        return b.tileCount - a.tileCount;
       });
   }
 
@@ -280,7 +283,7 @@
     const tile = Data.BOARD_TILES[tileIndex];
     const player = state.players[playerId];
     const own = state.ownership[tileIndex];
-    if (!player || player.bankrupt) return { ok: false, error: 'invalid_player' };
+    if (!tile || !player || player.bankrupt) return { ok: false, error: 'invalid_player' };
 
     if (tile.type === 'special_asset') {
       if (own.ownerId !== null) return { ok: false, error: 'already_owned' };
@@ -339,7 +342,6 @@
     return { ok: true, refund };
   }
 
-  // 오리지널 황금열쇠 '반액 대매출': 보유한 가장 비싼 재산 1곳을 은행에 반값 매각
   function executeHalfSale(state, playerId) {
     const owned = getPlayerOwnedTiles(state, playerId);
     if (!owned.length) return { sold: false };
@@ -350,6 +352,7 @@
     return { sold: true, tileIndex: targetIdx, tileName: tile.name, refund: res.refund };
   }
 
+  // 오리지널 누적 건설(별장+빌딩+호텔 모두 소유)에 맞춰 각 건물마다 정통 세금 계산
   function calculateBuildingTax(state, playerId, { villaFee, buildingFee, hotelFee }) {
     let total = 0;
     let villas = 0;
@@ -357,9 +360,9 @@
     let hotels = 0;
     state.ownership.forEach((own, idx) => {
       if (own.ownerId !== playerId || Data.BOARD_TILES[idx].type !== 'city') return;
-      if (own.level === 1) { villas += 1; total += villaFee; }
-      else if (own.level === 2) { buildings += 1; total += buildingFee; }
-      else if (own.level >= 3) { hotels += 1; total += hotelFee; }
+      if (own.level >= 1) { villas += 1; total += villaFee; }
+      if (own.level >= 2) { buildings += 1; total += buildingFee; }
+      if (own.level >= 3) { hotels += 1; total += hotelFee; }
     });
     return { total, villas, buildings, hotels };
   }
@@ -385,6 +388,7 @@
     player.bankrupt = true;
     player.islandTurns = 0;
     player.spaceReady = false;
+    player.spaceFeePaid = false;
     for (let i = 0; i < state.ownership.length; i++) {
       if (state.ownership[i].ownerId === playerId) {
         state.ownership[i] = { ownerId: null, level: 0 };
@@ -442,15 +446,19 @@
   function chooseAiBuildLevel(state, playerId, tileIndex) {
     const player = state.players[playerId];
     const tile = Data.BOARD_TILES[tileIndex];
+    const own = state.ownership[tileIndex];
     const isEasy = player.type === 'ai_easy';
 
+    if (!tile) return null;
+
     if (tile.type === 'special_asset') {
+      if (own.ownerId !== null) return null;
       const reserve = isEasy ? 60 : 25;
       return player.cash - tile.price >= reserve ? 0 : null;
     }
     if (tile.type !== 'city') return null;
+    if (own.ownerId !== null && own.ownerId !== playerId) return null;
 
-    const own = state.ownership[tileIndex];
     const maxLevel = getMaxBuildableLevel(state, playerId, tileIndex);
     const minLevel = own.ownerId === null ? 0 : own.level + 1;
     if (minLevel > maxLevel) return null;
@@ -467,23 +475,19 @@
 
   function chooseAiSpaceTarget(state, playerId) {
     const player = state.players[playerId];
-    // 1. 사회복지기금 잭팟이 30만 이상이면 수령처로!
     if (state.welfareFund >= 30) return 20;
-    // 2. 서울이 비어 있고 살 수 있으면 서울로!
     if (state.ownership[39].ownerId === null && player.cash >= 115) return 39;
-    // 3. 호텔 지을 수 있는 비싼 내 땅
     for (let i = 37; i >= 11; i--) {
       const t = Data.BOARD_TILES[i];
       if (t.type === 'city' && state.ownership[i].ownerId === playerId && state.ownership[i].level < 3) {
         if (player.cash >= getBuildCost(state, i, 3) + 25) return i;
       }
     }
-    // 4. 살 수 있는 비싼 빈 도시/특수지
     const buyable = Data.BOARD_TILES
       .filter((t) => (t.type === 'city' || t.type === 'special_asset') && state.ownership[t.index].ownerId === null && player.cash >= t.price + 20)
       .sort((a, b) => b.price - a.price);
     if (buyable.length > 0) return buyable[0].index;
-    return 0; // 출발지 월급!
+    return 0;
   }
 
   function chooseAiTilesToSell(state, playerId, neededCash) {
@@ -515,6 +519,7 @@
     getMaxBuildableLevel,
     getTileToll,
     getPlayerOwnedTiles,
+    getPlayerPropertyValue,
     getPlayerNetWorth,
     getPlayerRankings,
     getBanknoteBreakdown,

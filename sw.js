@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bluemarble-pwa-v2';
+const CACHE_NAME = 'bluemarble-pwa-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -46,10 +46,32 @@ self.addEventListener('fetch', (event) => {
   const isCacheableCdn = CACHEABLE_CDN_HOSTS.has(url.hostname);
   if (!isSameOrigin && !isCacheableCdn) return;
 
+  // Same-origin: Network-first with offline cache fallback so bugfixes reach installed PWAs immediately
+  if (isSameOrigin) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        try {
+          const netRes = await fetch(req);
+          if (netRes && netRes.status === 200) {
+            cache.put(req, netRes.clone()).catch(() => {});
+          }
+          return netRes;
+        } catch (_) {
+          const cached = await cache.match(req, { ignoreSearch: true });
+          if (cached) return cached;
+          if (req.mode === 'navigate') return cache.match('./index.html');
+          return Response.error();
+        }
+      })
+    );
+    return;
+  }
+
+  // Fonts CDN: Cache-first / stale-while-revalidate
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
-      const cached = await cache.match(req, { ignoreSearch: isSameOrigin });
-      const networkFetch = fetch(req)
+      const cached = await cache.match(req);
+      const netFetch = fetch(req)
         .then((res) => {
           if (res && (res.status === 200 || res.type === 'opaque')) {
             cache.put(req, res.clone()).catch(() => {});
@@ -57,15 +79,11 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => null);
-
       if (cached) {
-        event.waitUntil(networkFetch);
+        event.waitUntil(netFetch);
         return cached;
       }
-      const netRes = await networkFetch;
-      if (netRes) return netRes;
-      if (req.mode === 'navigate') return cache.match('./index.html');
-      return Response.error();
+      return (await netFetch) || Response.error();
     })
   );
 });
